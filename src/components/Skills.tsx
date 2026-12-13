@@ -1,91 +1,54 @@
 ﻿'use client';
 
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Bot, Layers, LayoutTemplate, Server } from 'lucide-react';
 import { getSkills } from '@/lib/data-provider';
 import { portfolioData } from '@/lib/data';
 import { SkillGroup } from '@/lib/types';
+import SectionHeader from './SectionHeader';
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 16 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut' as const } },
+const ICONS: Record<string, React.ReactNode> = {
+  Frontend: <LayoutTemplate size={18} aria-hidden="true" />,
+  Backend: <Server size={18} aria-hidden="true" />,
+  'Tools & Platforms': <Layers size={18} aria-hidden="true" />,
+  'AI-Assisted Development': <Bot size={18} aria-hidden="true" />,
 };
 
+/**
+ * Every category is visible at once in a crosshair matrix — recruiters scan
+ * rather than click, so nothing important hides behind a tab.
+ */
 const Skills: React.FC = () => {
   const [skills, setSkills] = useState<SkillGroup[]>(portfolioData.skills);
-  const [active, setActive] = useState<string>(portfolioData.skills[0]?.category ?? '');
+  const reduced = Boolean(useReducedMotion());
 
-  useEffect(() => {
-    getSkills().then((data) => {
-      setSkills(data);
-      if (data.length && !data.find((g) => g.category === active)) {
-        setActive(data[0].category);
-      }
-    }).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const activeGroup = skills.find((g) => g.category === active) ?? skills[0];
+  useEffect(() => { getSkills().then(setSkills).catch(() => {}); }, []);
 
   return (
-    <section id="skills" className="section">
-      <motion.div
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.3 }}
-        variants={fadeUp}
-      >
-        <p className="eyebrow mb-3">Skills</p>
-        <h2 className="font-display text-3xl sm:text-4xl text-[var(--text)] mb-12">
-          What I work with
-        </h2>
-      </motion.div>
-
-      <motion.div
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.3 }}
-        variants={fadeUp}
-        role="tablist" aria-label="Skill categories" className="flex flex-wrap gap-2 mb-10"
-      >
-        {skills.map((group) => (
-          <button
-            key={group.category}
-            onClick={() => setActive(group.category)}
-             role="tab"
-             aria-selected={active === group.category}
-            className={`px-4 py-2 rounded-lg text-sm transition-colors ${
-              active === group.category
-                ? 'bg-[var(--accent)] text-[#14100A]'
-                : 'text-[var(--text-muted)] border border-[var(--border)] hover:border-[var(--border-strong)]'
-            }`}
-          >
-            {group.category}
-          </button>
-        ))}
-      </motion.div>
-
-      <AnimatePresence mode="wait">
-        {activeGroup && (
+    <section id="skills" aria-labelledby="skills-title" className="section">
+      <SectionHeader episode="IV" label="Skills" title="What I work with" titleId="skills-title" />
+      <div className="skills-matrix">
+        {skills.map((group, index) => (
           <motion.div
-            key={activeGroup.category}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.3 }}
-            className="flex flex-wrap gap-3"
+            key={group.category}
+            initial={{ opacity: 0, y: reduced ? 0 : 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: reduced ? 0.01 : 0.5, delay: reduced ? 0 : index * 0.06, ease: 'easeOut' }}
+            className="skills-cell"
           >
-            {activeGroup.items.map((item) => (
-              <span
-                key={item}
-                className="px-4 py-2 rounded-lg text-sm text-[var(--text)] bg-[var(--surface)] border border-[var(--border)]"
-              >
-                {item}
-              </span>
-            ))}
+            <h3 className="flex items-center gap-3 text-base font-medium text-[var(--text)]">
+              <span className="icon-badge">{ICONS[group.category] ?? <Layers size={18} aria-hidden="true" />}</span>
+              {group.category}
+              <span className="ml-auto font-mono text-xs text-[var(--text-faint)]">{String(group.items.length).padStart(2, '0')}</span>
+            </h3>
+            <ul className="mt-5 flex flex-wrap gap-2" aria-label={`${group.category} skills`}>
+              {group.items.map((item) => <li key={item} className="skill-chip">{item}</li>)}
+            </ul>
           </motion.div>
-        )}
-      </AnimatePresence>
+        ))}
+      </div>
     </section>
   );
 };

@@ -6,7 +6,10 @@ export interface Profile {
   github: string;
   linkedin: string;
   resumeUrl?: string;
-  currentlyAt?: string;
+  /** Short live status line shown in the hero, e.g. what Guneet is building right now. */
+  status?: string;
+  /** Optional longer line expanding on `status` (About section). */
+  statusDetail?: string;
 }
 
 export interface ExperienceItem {

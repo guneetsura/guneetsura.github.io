@@ -7,6 +7,8 @@ import Projects from '@/components/Projects';
 import Skills from '@/components/Skills';
 import Contact from '@/components/Contact';
 import BackToTop from '@/components/BackToTop';
+import Footer from '@/components/Footer';
+import Starfield from '@/components/Starfield';
 import { portfolioData } from '@/lib/data';
 
 const siteUrl = 'https://guneetsura.github.io';
@@ -20,7 +22,8 @@ const personJsonLd = {
   description: portfolioData.profile.tagline,
   address: { '@type': 'PostalAddress', addressLocality: portfolioData.profile.location, addressCountry: 'IN' },
   sameAs: [portfolioData.profile.github, portfolioData.profile.linkedin],
-  worksFor: { '@type': 'Organization', name: portfolioData.profile.currentlyAt },
+  alumniOf: portfolioData.education.map((edu) => ({ '@type': 'CollegeOrUniversity', name: edu.institution })),
+  award: portfolioData.awards.map((award) => `${award.title} (${award.issuer}, ${award.date})`),
   knowsAbout: ['React', 'Next.js', 'TypeScript', 'JavaScript', 'Tailwind CSS', 'PostgreSQL', 'Python'],
 };
 
@@ -34,10 +37,13 @@ const websiteJsonLd = {
 
 export default function Home() {
   return (
-    <main id="main-content" className="relative">
+    <>
+      <a href="#main-content" className="skip-link">Skip to content</a>
+      <Starfield />
+      <Navbar />
+      <main id="main-content" className="relative" tabIndex={-1}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
-      <Navbar />
       <Hero />
       <About />
       <Experience />
@@ -45,7 +51,9 @@ export default function Home() {
       {/* <Writing /> */}
       <Skills />
       <Contact />
+      </main>
+      <Footer />
       <BackToTop />
-    </main>
+    </>
   );
 }

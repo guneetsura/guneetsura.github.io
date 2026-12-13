@@ -5,11 +5,13 @@ export const portfolioData: PortfolioData = {
     name: 'Guneet Sura',
     title: 'Frontend-Focused Software Engineer',
     tagline:
-      "Frontend-focused software engineer building production-ready web experiences with React, Next.js, and TypeScript — attentive to performance, responsive interfaces, and a polished user experience, with full-stack range to ship a product end to end.",
+      'I build fast, polished web products with React, Next.js and TypeScript — and have the full-stack range to ship them end to end.',
     location: 'Mumbai, India',
     github: 'https://github.com/guneetsura',
     linkedin: 'https://linkedin.com/in/guneetsura',
-    currentlyAt: 'Ad2connect',
+    status: 'Hunting opportunities',
+    statusDetail:
+      'Cooking on my own — building independent projects and sharpening my craft, with an eye out for the right team.',
   },
 
   experiences: [
@@ -18,8 +20,7 @@ export const portfolioData: PortfolioData = {
       company: 'Ad2connect',
       role: 'Software Engineer Intern',
       location: 'Mumbai',
-      period: 'Apr 2026 - Present',
-      current: true,
+      period: 'Apr 2026 - Aug 2026',
       description: [
         'Built and deployed 3 production-grade web applications using Next.js, Tailwind CSS, and Framer Motion, including client websites and an internal HRMS, hosted on Vercel.',
         'Integrated Next.js with WordPress Headless CMS, enabling non-technical teams to manage content independently while maintaining frontend performance.',
@@ -69,25 +70,15 @@ export const portfolioData: PortfolioData = {
   ],
 
   projects: [
-     {
-       id: 'saas-growth-marketing',
-       title: 'SaaS Growth Marketing',
-       description:
-         'A conversion-focused B2B SaaS growth marketing platform for Ad2connect\'s dedicated SaaS vertical, bringing brand strategy, SEO, demand generation, and go-to-market services into one clear digital experience.',
-       technologies: ['Next.js', 'TypeScript', 'Tailwind CSS', 'Framer Motion'],
-       live: 'https://saasgrowthmarketing.com',
-       featured: true,
-       context: 'Built for Ad2connect\'s SaaS vertical',
-     },
     {
-      id: 'findash',
-      title: 'FinDash',
+      id: 'saas-growth-marketing',
+      title: 'SaaS Growth Marketing',
       description:
-        'A premium "Zen-Futuristic" financial dashboard and transaction registry with a glass-morphic aesthetic. Features real-time analytics, paginated transaction ledger with multi-conditional filtering, role-based workflows (Admin/Viewer), and CSV export — all persisted via LocalStorage.',
-      technologies: ['Next.js 16', 'TypeScript', 'Tailwind CSS', 'Framer Motion', 'Recharts', 'React Context API'],
-      github: '#',
-      live: 'https://findash-blush-theta.vercel.app/dashboard',
+        "A conversion-focused B2B SaaS growth marketing platform for Ad2connect's dedicated SaaS vertical, bringing brand strategy, SEO, demand generation, and go-to-market services into one clear digital experience.",
+      technologies: ['Next.js', 'TypeScript', 'Tailwind CSS', 'Framer Motion'],
+      live: 'https://saasgrowthmarketing.com',
       featured: true,
+      context: "Built for Ad2connect's SaaS vertical",
     },
     {
       id: 'dark-web-crawler',
@@ -95,10 +86,27 @@ export const portfolioData: PortfolioData = {
       description:
         'A full-stack platform for dark web threat intelligence, built for the KAVACH 2023 national hackathon. Includes a React dashboard for data visualization and backend services that crawl, process, and classify content using NLP.',
       technologies: ['Python', 'React.js', 'Django', 'EC2', 'MongoDB', 'NLP'],
-      github: '#',
       live: 'https://www.somaiya.edu/en/view-announcement/444/',
       featured: true,
       award: 'KAVACH 2023 — National Winner',
+    },
+    {
+      id: 'indiadatahub-dashboard',
+      title: 'IndiaDataHub Dashboard',
+      description:
+        'A full-stack data analytics platform with real-time authentication, data caching, and responsive design — hierarchical navigation, debounced search, and mobile-first pagination that improved page load performance by ~40%.',
+      technologies: ['Next.js 16', 'TypeScript', 'Tailwind CSS', 'Supabase', 'PostgreSQL'],
+      live: 'https://idh-assignment.vercel.app/',
+      featured: true,
+    },
+    {
+      id: 'findash',
+      title: 'FinDash',
+      description:
+        'A "Zen-Futuristic" financial dashboard and transaction registry with a glass-morphic aesthetic — real-time analytics, a paginated ledger with multi-conditional filtering, role-based workflows (Admin/Viewer), and CSV export, persisted via LocalStorage.',
+      technologies: ['Next.js 16', 'TypeScript', 'Tailwind CSS', 'Framer Motion', 'Recharts', 'React Context API'],
+      live: 'https://findash-blush-theta.vercel.app/dashboard',
+      featured: false,
     },
     {
       id: 'url-shortener',
@@ -106,7 +114,6 @@ export const portfolioData: PortfolioData = {
       description:
         'A full-stack URL shortener with authentication and PostgreSQL-backed analytics — dashboards for managing links, visit counts, and usage history, with real-time data operations and interactive UI animations.',
       technologies: ['Next.js', 'TypeScript', 'Tailwind CSS', 'NeonDB', 'PostgreSQL'],
-      github: '#',
       live: 'https://short-en-it.vercel.app/',
       featured: false,
     },
@@ -119,7 +126,7 @@ export const portfolioData: PortfolioData = {
     },
     {
       category: 'Backend',
-      items: ['Python', 'Node.js', 'REST APIs', 'PostgreSQL', 'NeonDB', 'Drizzle ORM', 'PHP', 'Django', 'Flask', 'MongoDB'],
+      items: ['Python', 'REST APIs', 'PostgreSQL', 'NeonDB', 'Drizzle ORM', 'PHP', 'Django', 'Flask', 'MongoDB'],
     },
     {
       category: 'Tools & Platforms',

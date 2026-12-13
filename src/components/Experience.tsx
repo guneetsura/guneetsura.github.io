@@ -6,6 +6,7 @@ import { motion, useScroll, useTransform, useSpring, useReducedMotion, MotionVal
 import { getExperiences } from '@/lib/data-provider';
 import { portfolioData } from '@/lib/data';
 import { ExperienceItem } from '@/lib/types';
+import SectionHeader from './SectionHeader';
 
 const fadeUp = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut' as const } } };
 
@@ -82,7 +83,7 @@ const ExperienceItemCard = ({
         }}
       />
       <motion.div 
-        className="relative rounded-xl p-4 -ml-4 overflow-hidden border transition-colors"
+        className="relative rounded-xl p-4 sm:p-5 -ml-4 overflow-hidden border transition-colors backdrop-blur-[2px]"
         style={{ borderColor: cardBorder, backgroundColor: cardBg }}
       >
         {!reducedMotion && (
@@ -94,11 +95,14 @@ const ExperienceItemCard = ({
         <div className="flex items-start gap-3 relative z-10">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h3 className="text-lg font-medium text-[var(--text)]">{exp.role} <span className="text-[var(--text-faint)] font-normal">· {exp.company}</span></h3>
-              <span className="text-sm text-[var(--text-faint)] font-mono">{exp.period}</span>
+              <h3 className="text-lg font-medium text-[var(--text)]">
+                {exp.role}
+                <span className="block sm:inline text-[var(--accent)] font-normal sm:before:content-['_·_'] sm:before:text-[var(--text-faint)]">{exp.company}</span>
+              </h3>
+              <span className="text-xs sm:text-sm text-[var(--text-faint)] font-mono whitespace-nowrap">{exp.period} · {exp.location}</span>
             </div>
           </div>
-          <button type="button" onClick={() => toggleExperience(exp.id)} aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${exp.company} experience`} className="shrink-0 mt-0.5 rounded-md p-1 text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors">
+          <button type="button" onClick={() => toggleExperience(exp.id)} aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${exp.company} experience`} className="shrink-0 -mt-1 -mr-1 inline-flex h-9 w-9 items-center justify-center rounded-md text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors">
             {isExpanded ? <Minus size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
           </button>
         </div>
@@ -255,11 +259,14 @@ const Experience: React.FC = () => {
   const tipOpacity = useTransform(animatedScaleY, [0, 0.01, 0.99, 1], [0, 1, 1, 1], { clamp: true });
 
   return (
-    <section id="experience" className="section">
-      <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.3 }} variants={fadeUp}>
-        <p className="eyebrow mb-3">Experience</p>
-        <h2 className="font-display text-3xl sm:text-4xl text-[var(--text)] mb-16">Where I&apos;ve worked</h2>
-      </motion.div>
+    <section id="experience" aria-labelledby="experience-title" className="section">
+      <SectionHeader
+        episode="II"
+        label="Experience"
+        title="Where I've worked"
+        titleId="experience-title"
+        intro="Four internships across product studios, consulting and e-commerce — scroll to charge the timeline."
+      />
       <div className="relative" ref={containerRef}>
         {/* Static background timeline */}
         <div 

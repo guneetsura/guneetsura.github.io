@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Command, Menu, X } from 'lucide-react';
 import GSMark from './GSMark';
+import CommandPalette, { openCommandPalette } from './CommandPalette';
 
 const NAV_ITEMS = [
   { name: 'About', href: '#about' },
@@ -12,72 +13,128 @@ const NAV_ITEMS = [
   { name: 'Skills', href: '#skills' },
 ];
 
+const SECTION_IDS = ['home', ...NAV_ITEMS.map((item) => item.href.slice(1)), 'contact'];
+
 const Navbar: React.FC = () => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
   const [progress, setProgress] = useState(0);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const onScroll = () => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
       setScrolled(window.scrollY > 24);
       const height = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(height > 0 ? (window.scrollY / height) * 100 : 0);
+      setProgress(height > 0 ? window.scrollY / height : 0);
 
-      // Scrollspy logic
-      const sectionIds = ['home', ...NAV_ITEMS.map((item) => item.href.slice(1))];
-      let currentSection = 'home';
+      // Scrollspy: the last section whose top has crossed 30% of the viewport.
       const triggerLine = window.innerHeight * 0.3;
-
-      for (const id of sectionIds) {
-        const element = document.getElementById(id);
-        if (element) {
-          const rect = element.getBoundingClientRect();
-          if (rect.top <= triggerLine) {
-            currentSection = id;
-          }
-        }
+      let current = 'home';
+      for (const id of SECTION_IDS) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= triggerLine) current = id;
       }
-
-      // If at the absolute bottom of the page, force highlight the last section (skills)
-      const isAtBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 10;
-      if (isAtBottom) {
-        currentSection = sectionIds[sectionIds.length - 1];
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 10) {
+        current = SECTION_IDS[SECTION_IDS.length - 1];
       }
-
-      setActiveSection(currentSection);
+      setActiveSection(current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
     };
 
-    onScroll();
+    update();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   const closeMenu = () => setMobileOpen(false);
 
   return (
-    <nav className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300 ${scrolled ? 'bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/[0.08]' : 'bg-transparent'}`}>
-      <div className="h-0.5 bg-[var(--surface-2)]"><div className="h-full bg-[var(--accent)] transition-[width] duration-150" style={{ width: `${progress}%` }} /></div>
-      <div className="max-w-5xl mx-auto px-6 sm:px-8">
-        <div className="flex items-center justify-between h-16">
-          <a href="#home" onClick={closeMenu} className="flex items-center gap-3 font-display text-lg tracking-tight text-[var(--text)]"><GSMark className="h-8 w-8" /><span>Guneet Sura</span></a>
-          <div className="hidden md:flex items-center gap-7">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeSection === item.href.slice(1);
-              return <a key={item.name} href={item.href} aria-current={isActive ? 'location' : undefined} className={`link-underline text-sm transition-colors ${isActive ? 'text-[var(--text)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'}`}>{item.name}</a>;
-            })}
-            <a href="#contact" className="btn-primary !py-2">Contact</a>
-          </div>
-          <button onClick={() => setMobileOpen(!mobileOpen)} className="md:hidden text-[var(--text)] p-2" aria-label={mobileOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileOpen}>
-            {mobileOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+    <>
+      <header className={`site-nav ${scrolled || mobileOpen ? 'is-scrolled' : ''}`}>
+        <div className="saber-progress" aria-hidden="true">
+          <div className="saber-progress__blade" style={{ transform: `scaleX(${progress})` }} />
         </div>
-      </div>
-      {mobileOpen && <div className="md:hidden bg-[#0B0C10] border-t border-white/[0.08]"><div className="px-6 py-4 space-y-1">
-        {NAV_ITEMS.map((item) => <a key={item.name} href={item.href} onClick={closeMenu} aria-current={activeSection === item.href.slice(1) ? 'location' : undefined} className="block py-3 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors">{item.name}</a>)}
-        <a href="#contact" onClick={closeMenu} className="block btn-primary text-center mt-2">Contact</a>
-      </div></div>}
-    </nav>
+        <nav aria-label="Primary" className="max-w-5xl mx-auto px-6 sm:px-8">
+          <div className="flex items-center justify-between h-16">
+            <a href="#home" onClick={closeMenu} className="flex items-center gap-3 font-display text-lg tracking-tight text-[var(--text)]">
+              <GSMark className="h-8 w-8" /><span>Guneet Sura</span>
+            </a>
+            <div className="hidden md:flex items-center gap-6">
+              <ol className="flex items-center gap-6">
+                {NAV_ITEMS.map((item, i) => {
+                  const isActive = activeSection === item.href.slice(1);
+                  return (
+                    <li key={item.name}>
+                      <a href={item.href} aria-current={isActive ? 'location' : undefined} className={`nav-link ${isActive ? 'is-active' : ''}`}>
+                        <span className="nav-link__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                        {item.name}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ol>
+              <button type="button" onClick={openCommandPalette} className="palette-trigger" aria-label="Open command palette (Ctrl or Command + K)">
+                <Command size={14} aria-hidden="true" /><span aria-hidden="true">K</span>
+              </button>
+              <a href="#contact" aria-current={activeSection === 'contact' ? 'location' : undefined} className="btn-primary !py-2">Contact</a>
+            </div>
+            <div className="flex items-center gap-1 md:hidden">
+              <button type="button" onClick={openCommandPalette} className="icon-link" aria-label="Open command palette">
+                <Command size={18} aria-hidden="true" />
+              </button>
+              <button
+                ref={menuButtonRef}
+                type="button"
+                onClick={() => setMobileOpen((v) => !v)}
+                className="icon-link"
+                aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={mobileOpen}
+                aria-controls="mobile-menu"
+              >
+                {mobileOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+        </nav>
+        {mobileOpen && (
+          <div id="mobile-menu" className="md:hidden border-t border-[var(--border)]">
+            <ol className="px-6 py-4 space-y-1">
+              {NAV_ITEMS.map((item, i) => (
+                <li key={item.name}>
+                  <a href={item.href} onClick={closeMenu} aria-current={activeSection === item.href.slice(1) ? 'location' : undefined} className={`nav-link nav-link--mobile ${activeSection === item.href.slice(1) ? 'is-active' : ''}`}>
+                    <span className="nav-link__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>{item.name}
+                  </a>
+                </li>
+              ))}
+              <li><a href="#contact" onClick={closeMenu} className="btn-primary w-full mt-3">Contact</a></li>
+            </ol>
+          </div>
+        )}
+      </header>
+      <CommandPalette />
+    </>
   );
 };
 
