@@ -30,7 +30,7 @@ Checks run in this order in `doPost` (cheapest first; nothing is counted or stor
 | 1 | **Honeypot** — hidden `website` field must be empty | bots that fill every field | `{"ok":true}` (silently dropped, so bots don't adapt) |
 | 2 | **Fill time** — form open ≥ 3 s (`elapsedMs`) | scripted instant posts | `invalid_submission` |
 | 3 | **Field & content rules** (below) | junk, link spam, throwaway inboxes | `invalid_field` + `field` + `message` |
-| 4 | **Cloudflare Turnstile** — Siteverify `success`, action `contact`, hostname allowlist | bots, replayed/forged tokens | `verification_failed` (`not_configured` if the secret is missing) |
+| 4 | **Cloudflare Turnstile** — Siteverify `success`, action `contact`, hostname allowlist; each token accepted once (hashed, 5 min) | bots, replayed/forged tokens | `verification_failed` (`not_configured` if the secret is missing) |
 | 5 | **Duplicate** — same email + message within 6 h | double sends, copy-paste floods | `duplicate` |
 | 6 | **Per-email limit** — max 3 accepted requests per email per 6 h | one person spamming | `rate_limited` |
 | 7 | **Global limit** — max 30 accepted requests per hour | floods (protects the inbox/Gmail quota) | `rate_limited` |
