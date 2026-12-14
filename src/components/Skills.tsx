@@ -1,7 +1,6 @@
 ﻿'use client';
 
 import { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Bot, Layers, LayoutTemplate, Server } from 'lucide-react';
 import { getSkills } from '@/lib/data-provider';
 import { portfolioData } from '@/lib/data';
@@ -21,7 +20,6 @@ const ICONS: Record<string, React.ReactNode> = {
  */
 const Skills: React.FC = () => {
   const [skills, setSkills] = useState<SkillGroup[]>(portfolioData.skills);
-  const reduced = Boolean(useReducedMotion());
 
   useEffect(() => { getSkills().then(setSkills).catch(() => {}); }, []);
 
@@ -29,15 +27,8 @@ const Skills: React.FC = () => {
     <section id="skills" aria-labelledby="skills-title" className="section">
       <SectionHeader episode="IV" label="Skills" title="What I work with" titleId="skills-title" />
       <div className="skills-matrix">
-        {skills.map((group, index) => (
-          <motion.div
-            key={group.category}
-            initial={{ opacity: 0, y: reduced ? 0 : 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: reduced ? 0.01 : 0.5, delay: reduced ? 0 : index * 0.06, ease: 'easeOut' }}
-            className="skills-cell"
-          >
+        {skills.map((group) => (
+          <div key={group.category} className="skills-cell reveal">
             <h3 className="flex items-center gap-3 text-base font-medium text-[var(--text)]">
               <span className="icon-badge">{ICONS[group.category] ?? <Layers size={18} aria-hidden="true" />}</span>
               {group.category}
@@ -46,7 +37,7 @@ const Skills: React.FC = () => {
             <ul className="mt-5 flex flex-wrap gap-2" aria-label={`${group.category} skills`}>
               {group.items.map((item) => <li key={item} className="skill-chip">{item}</li>)}
             </ul>
-          </motion.div>
+          </div>
         ))}
       </div>
     </section>

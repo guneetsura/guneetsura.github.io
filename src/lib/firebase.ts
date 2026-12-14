@@ -14,12 +14,15 @@ export function hasFirebaseConfig(): boolean {
   return Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 }
 
-let app: FirebaseApp | undefined;
 let db: Firestore | undefined;
 
-if (hasFirebaseConfig()) {
-  app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+/**
+ * Lazily initialises Firestore. Only imported (dynamically) by data-provider
+ * when NEXT_PUBLIC_USE_FIREBASE is on, so it stays out of the default bundle.
+ */
+export function getDb(): Firestore | undefined {
+  if (db || !hasFirebaseConfig()) return db;
+  const app: FirebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
   db = getFirestore(app);
+  return db;
 }
-
-export { db };

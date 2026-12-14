@@ -3,7 +3,6 @@ import Hero from '@/components/Hero';
 import About from '@/components/About';
 import Experience from '@/components/Experience';
 import Projects from '@/components/Projects';
-// import Writing from '@/components/Writing';
 import Skills from '@/components/Skills';
 import Contact from '@/components/Contact';
 import BackToTop from '@/components/BackToTop';
@@ -48,7 +47,8 @@ export default function Home() {
       <About />
       <Experience />
       <Projects />
-      {/* <Writing /> */}
+      {/* Writing section is parked: to enable, render <Writing /> here (src/components/Writing.tsx)
+          and add { name: 'Writing', href: '#writing' } to NAV_ITEMS in Navbar.tsx. */}
       <Skills />
       <Contact />
       </main>

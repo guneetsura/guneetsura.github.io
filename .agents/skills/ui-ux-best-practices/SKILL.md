@@ -32,6 +32,8 @@ Run through this for every UI change. Fix failures before finishing; mention any
 ## Responsive
 - Check 390px, 768px, 1024px, 1440px. No horizontal scroll; no hard-coded desktop pixel positions.
 - Use `100svh` not `100vh` for full-height mobile sections.
+- Inputs/selects/textareas ≥ 16px at every width (iOS zooms on focus otherwise). Respect `env(safe-area-inset-*)` on fixed UI.
+- Test with real device emulation (isMobile + hasTouch), including landscape phones (e.g. 740×360) and with JavaScript disabled — content must still be visible.
 - Measure DOM (ResizeObserver) for geometry that depends on layout (e.g. the experience timeline).
 
 ## Motion & performance

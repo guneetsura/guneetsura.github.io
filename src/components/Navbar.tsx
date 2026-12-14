@@ -9,7 +9,6 @@ const NAV_ITEMS = [
   { name: 'About', href: '#about' },
   { name: 'Experience', href: '#experience' },
   { name: 'Projects', href: '#projects' },
-  // { name: 'Writing', href: '#writing' },
   { name: 'Skills', href: '#skills' },
 ];
 
@@ -78,7 +77,7 @@ const Navbar: React.FC = () => {
         </div>
         <nav aria-label="Primary" className="max-w-5xl mx-auto px-6 sm:px-8">
           <div className="flex items-center justify-between h-16">
-            <a href="#home" onClick={closeMenu} className="flex items-center gap-3 font-display text-lg tracking-tight text-[var(--text)]">
+            <a href="#home" onClick={closeMenu} className="flex items-center gap-3 min-h-11 font-display text-lg tracking-tight text-[var(--text)]">
               <GSMark className="h-8 w-8" /><span>Guneet Sura</span>
             </a>
             <div className="hidden md:flex items-center gap-6">
@@ -119,7 +118,7 @@ const Navbar: React.FC = () => {
           </div>
         </nav>
         {mobileOpen && (
-          <div id="mobile-menu" className="md:hidden border-t border-[var(--border)]">
+          <div id="mobile-menu" className="mobile-menu md:hidden border-t border-[var(--border)]">
             <ol className="px-6 py-4 space-y-1">
               {NAV_ITEMS.map((item, i) => (
                 <li key={item.name}>

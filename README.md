@@ -7,11 +7,39 @@ Portfolio of [Guneet Sura](https://github.com/guneetsura), a frontend-focused so
 ## Stack
 
 - **Next.js 16** (App Router, static export for GitHub Pages)
-- **TypeScript**
-- **Tailwind CSS v4**
-- **Framer Motion**
-- **lucide-react**
+- **React 19** + **TypeScript** (strict)
+- **Tailwind CSS v4** (CSS-first config in `src/app/globals.css`; there is no `tailwind.config`)
+- **Framer Motion** for scroll-linked effects only (hero drift, experience timeline, mode toggle)
+- **lucide-react** icons; fonts self-hosted via `next/font` (Ubuntu + Bitcount Prop Single)
 - **GitHub Pages** via GitHub Actions
+
+## Project structure
+
+```
+src/
+  app/          layout (fonts, viewport, metadata), page, globals.css (tokens + all custom classes)
+  components/   one component per section + shared pieces (SectionHeader, Starfield, CommandPalette)
+  lib/          data.ts (content) · data-provider.ts (static ⇄ Firestore switch) · firebase.ts (lazy)
+                events.ts (window events) · scroll-lock.ts (shared overlay scroll lock) · types.ts
+google-apps-script/   Contact form backend (see docs/contact-form-setup.md)
+.agents/skills/       Design system, UI/UX checklist and engineering workflow for contributors/agents
+```
+
+## Performance & resilience rules
+
+- **Content never depends on JavaScript to be visible.** Entrance motion is pure CSS:
+  `.reveal-load` (hero, plays on first paint) and `.reveal` (sections, scroll-driven via
+  `animation-timeline: view()` where supported, otherwise simply shown). Don't use Framer Motion
+  `initial={{ opacity: 0 }}` / `whileInView` for content — it ships `opacity:0` in the static HTML.
+- **Firebase is lazy.** `data-provider.ts` dynamically imports the SDK only when
+  `NEXT_PUBLIC_USE_FIREBASE=true`, so the default build never downloads Firestore.
+- **Starfield** (single fixed canvas) re-seeds only when the viewport width changes, ignores
+  mobile address-bar height changes, caps DPR (1.5 on phones) and draws fewer stars on
+  small/low-power devices.
+- **No backdrop blur on phones** (it re-blurs the animated canvas every frame); blur is enabled
+  only at `min-width: 768px` with a hover-capable pointer.
+- Mobile: form fields are 16px (no iOS focus zoom), tap targets ≥ 44px, safe-area insets are
+  handled (`viewport-fit=cover`).
 
 ## Getting Started
 

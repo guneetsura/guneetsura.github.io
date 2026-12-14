@@ -6,6 +6,7 @@ import { ArrowUpRight, Briefcase, CornerDownLeft, FolderGit2, Home, MessageSquar
 import { portfolioData } from '@/lib/data';
 
 import { COMMAND_PALETTE_OPEN_EVENT as OPEN_EVENT, HYPERSPACE_EVENT } from '@/lib/events';
+import { lockScroll } from '@/lib/scroll-lock';
 
 /** Open the palette from anywhere (navbar button, footer hint). */
 export const openCommandPalette = () => window.dispatchEvent(new Event(OPEN_EVENT));
@@ -101,8 +102,7 @@ const CommandPalette: React.FC = () => {
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
+    return lockScroll();
   }, [open]);
 
   useEffect(() => {

@@ -10,14 +10,8 @@ import { Profile } from '@/lib/types';
 const Github: React.FC<{ size?: number }> = ({ size = 20 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></svg>;
 const Linkedin: React.FC<{ size?: number }> = ({ size = 20 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" /><rect width="4" height="12" x="2" y="9" /><circle cx="4" cy="4" r="2" /></svg>;
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 22 },
-  visible: (custom: { delay: number; reduced: boolean }) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: custom.reduced ? 0.01 : 0.7, delay: custom.reduced ? 0 : custom.delay, ease: 'easeOut' as const },
-  }),
-};
+/** CSS-only entrance (see `.reveal-load`): content is visible in the static HTML even before JS runs. */
+const revealStyle = (delay: number) => ({ '--reveal-delay': `${delay}s` }) as React.CSSProperties;
 
 /* Original delta-wing starfighter (top-down, facing right). Hand-drawn for this site —
    not based on any franchise ship design. */
@@ -79,9 +73,7 @@ const stats: { label: string; value: string }[] = [
 
 const Hero: React.FC = () => {
   const [profile, setProfile] = useState<Profile>(portfolioData.profile);
-  const reducedMotion = useReducedMotion();
-  const reduced = Boolean(reducedMotion);
-
+  const reduced = Boolean(useReducedMotion());
   const heroRef = useRef<HTMLElement>(null);
 
   const { scrollYProgress } = useScroll({
@@ -89,9 +81,10 @@ const Hero: React.FC = () => {
     offset: ['start start', 'end start'],
   });
 
+  // Scroll-linked (not time-based): as the hero scrolls away the ship drifts up,
+  // right, smaller and fainter. The spring only smooths it; reduced motion skips it.
   const springProgress = useSpring(scrollYProgress, { stiffness: 260, damping: 28, mass: 0.4 });
   const activeProgress = reduced ? scrollYProgress : springProgress;
-  // As you scroll, the fighter drifts off: up, to the right, smaller and fainter.
   const driftX = useTransform(activeProgress, [0, 1], ['0vw', '38vw']);
   const driftY = useTransform(activeProgress, [0, 1], ['0vh', '-28vh']);
   const driftScale = useTransform(activeProgress, [0, 1], [1, 0.45]);
@@ -100,13 +93,11 @@ const Hero: React.FC = () => {
 
   useEffect(() => { getProfile().then(setProfile).catch(() => {}); }, []);
 
-  const reveal = (delay: number) => ({ delay, reduced });
-
   return <section id="home" ref={heroRef} aria-label="Introduction" className="hero-shell relative min-h-[100svh] flex items-start lg:items-center overflow-hidden">
-    {/* Electrical ignition + running speedster composition */}
+    {/* Decorative layer: lightning strike + starfighter. Always rendered (no
+        server/client mismatch); CSS hides/stills it under reduced motion. */}
     <div className="flash-stage" aria-hidden="true">
-      {!reduced && (
-        <svg className="hero-lightning" viewBox="0 0 60 160">
+      <svg className="hero-lightning" viewBox="0 0 60 160">
           <motion.path
             d="M30 0 L18 52 L29 50 L15 104 L27 99 L13 160"
             fill="none"
@@ -131,58 +122,50 @@ const Hero: React.FC = () => {
             transition={{ duration: 1.3, times: [0, 0.18, 0.45, 1], ease: 'easeInOut' }}
           />
         </svg>
-      )}
 
+      {/* flash-scroll: scroll drift · flash-run: CSS fly-in · flash-pulse: CSS idle bob */}
       <motion.div className="flash-scroll" style={{ x: driftX, y: driftY }}>
-        <motion.div
-          className="flash-run"
-          initial={{ x: reduced ? '0vw' : '-48vw' }}
-          animate={{ x: reduced ? '0vw' : '0vw' }}
-          transition={{ duration: reduced ? 0 : 1.15, delay: reduced ? 0 : 0.42, ease: [0.22, 1, 0.36, 1] }}
-        >
+        <div className="flash-run">
           <div className="flash-figure">
             <motion.div className="flash-drift" style={{ scale: driftScale, rotate: driftRotate, opacity: driftOpacity }}>
-            <span className="flash-trail" />
-            <motion.div
-              className="flash-pulse"
-              animate={reduced ? { y: 0, rotate: 0 } : { y: [0, -8, 0, 6, 0], rotate: [0, -1.5, 0, 1, 0] }}
-              transition={{ duration: 6, repeat: reduced ? 0 : Infinity, ease: 'easeInOut' }}
-            >
-              <Starfighter />
-            </motion.div>
+              <span className="flash-trail" />
+              <div className="flash-pulse">
+                <Starfighter />
+              </div>
             </motion.div>
           </div>
-        </motion.div>
+        </div>
       </motion.div>
     </div>
 
-    {!reduced && <div className="hero-ignition" aria-hidden="true" />}
+    <div className="hero-ignition" aria-hidden="true" />
 
-    <div className="hero-grid relative z-10 w-full grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 section !pt-28 !pb-44 sm:!pb-48 lg:!py-0">
+    <div className="hero-grid relative z-10 w-full grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 section">
+      {/* Content uses CSS `.reveal-load`, so it is visible even if JavaScript never loads. */}
       <div className="hero-content max-w-xl">
-        <motion.p custom={reveal(0)} initial="hidden" animate="visible" variants={fadeUp} className="status-pill">
+        <p style={revealStyle(0)} className="reveal-load status-pill">
           <span className="status-pill__dot" aria-hidden="true" />
           <span className="font-signal text-[11px] tracking-[0.18em] uppercase">{profile.status ?? 'Available for work'}</span>
-        </motion.p>
-        <motion.h1 custom={reveal(0.1)} initial="hidden" animate="visible" variants={fadeUp} className="hero-name">{profile.name}</motion.h1>
-        <motion.p custom={reveal(0.2)} initial="hidden" animate="visible" variants={fadeUp} className="mt-3 text-xl sm:text-2xl text-[var(--text-muted)]">{profile.title}</motion.p>
-        <motion.p custom={reveal(0.3)} initial="hidden" animate="visible" variants={fadeUp} className="mt-5 text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-lg">{profile.tagline}</motion.p>
-        <motion.div custom={reveal(0.4)} initial="hidden" animate="visible" variants={fadeUp} className="mt-8 flex flex-wrap items-center gap-3">
+        </p>
+        <h1 style={revealStyle(0.1)} className="reveal-load hero-name">{profile.name}</h1>
+        <p style={revealStyle(0.2)} className="reveal-load mt-3 text-xl sm:text-2xl text-[var(--text-muted)]">{profile.title}</p>
+        <p style={revealStyle(0.3)} className="reveal-load mt-5 text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-lg">{profile.tagline}</p>
+        <div style={revealStyle(0.4)} className="reveal-load mt-8 flex flex-wrap items-center gap-3">
           <a href="#projects" className="btn-primary">View my work <ArrowRight size={16} aria-hidden="true" /></a>
           <a href="#contact" className="btn-secondary">Get in touch</a>
           <span className="flex items-center gap-1 ml-1">
             <a href={profile.github} target="_blank" rel="noopener noreferrer" className="icon-link" aria-label="GitHub (opens in a new tab)"><Github size={20} /></a>
             <a href={profile.linkedin} target="_blank" rel="noopener noreferrer" className="icon-link" aria-label="LinkedIn (opens in a new tab)"><Linkedin size={20} /></a>
           </span>
-        </motion.div>
-        <motion.dl custom={reveal(0.5)} initial="hidden" animate="visible" variants={fadeUp} className="hero-stats">
+        </div>
+        <dl style={revealStyle(0.5)} className="reveal-load hero-stats">
           {stats.map((stat) => (
             <div key={stat.label} className="hero-stat">
               <dt className="hero-stat__label">{stat.label}</dt>
               <dd className="hero-stat__value">{stat.value}</dd>
             </div>
           ))}
-        </motion.dl>
+        </dl>
       </div>
       <div className="hero-visual" aria-hidden="true">
         <div className="hud-frame hero-hud">
@@ -191,9 +174,9 @@ const Hero: React.FC = () => {
         </div>
       </div>
     </div>
-    <motion.a href="#about" initial={{ opacity: 0, y: reducedMotion ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : 1.1, duration: reducedMotion ? 0.01 : 0.6 }} className="hero-scroll-cue hidden lg:flex absolute bottom-8 left-1/2 -translate-x-1/2 text-[var(--text-faint)] hover:text-[var(--text)] transition-colors" aria-label="Scroll to About">
-      <span className="font-signal text-[10px] tracking-[0.2em]" aria-hidden="true">ENGAGE HYPERDRIVE</span><ArrowDown size={18} aria-hidden="true" className={reducedMotion ? '' : 'animate-bounce'} />
-    </motion.a>
+    <a href="#about" style={revealStyle(1.1)} className="reveal-load hero-scroll-cue hidden lg:flex absolute bottom-8 left-1/2 -translate-x-1/2 text-[var(--text-faint)] hover:text-[var(--text)] transition-colors" aria-label="Scroll to About">
+      <span className="font-signal text-[10px] tracking-[0.2em]" aria-hidden="true">ENGAGE HYPERDRIVE</span><ArrowDown size={18} aria-hidden="true" className="motion-safe:animate-bounce" />
+    </a>
     <div className="hero-bridge" aria-hidden="true" />
   </section>;
 };

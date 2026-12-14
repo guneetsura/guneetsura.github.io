@@ -8,8 +8,6 @@ import { portfolioData } from '@/lib/data';
 import { ExperienceItem } from '@/lib/types';
 import SectionHeader from './SectionHeader';
 
-const fadeUp = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut' as const } } };
-
 const ExperienceItemCard = ({ 
   exp, 
   index, 
@@ -64,15 +62,7 @@ const ExperienceItemCard = ({
   );
 
   return (
-    <motion.article 
-      ref={(el) => setCardRef(el, index)}
-      initial="hidden" 
-      whileInView="visible" 
-      viewport={{ once: true, amount: 0.3 }} 
-      variants={fadeUp} 
-      transition={{ delay: index * 0.05 }} 
-      className="relative pl-10"
-    >
+    <article ref={(el) => setCardRef(el, index)} className="reveal relative pl-8 sm:pl-10">
       <motion.span 
         className="absolute left-0 top-1.5 w-[15px] h-[15px] rounded-full border-2 z-20"
         style={{ 
@@ -83,15 +73,15 @@ const ExperienceItemCard = ({
         }}
       />
       <motion.div 
-        className="relative rounded-xl p-4 sm:p-5 -ml-4 overflow-hidden border transition-colors backdrop-blur-[2px]"
+        className="relative rounded-xl p-4 sm:p-5 -ml-2 sm:-ml-4 overflow-hidden border transition-colors"
         style={{ borderColor: cardBorder, backgroundColor: cardBg }}
       >
-        {!reducedMotion && (
-          <motion.div 
-            className="absolute top-0 w-1/3 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent z-10"
-            style={{ left: shimmerLeft, opacity: shimmerOpacity }}
-          />
-        )}
+        {/* Shimmer is always rendered (server HTML must match the client); CSS hides it under reduced motion. */}
+        <motion.div
+          aria-hidden="true"
+          className="absolute top-0 w-1/3 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent z-10 motion-reduce:hidden"
+          style={{ left: shimmerLeft, opacity: shimmerOpacity }}
+        />
         <div className="flex items-start gap-3 relative z-10">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -99,10 +89,10 @@ const ExperienceItemCard = ({
                 {exp.role}
                 <span className="block sm:inline text-[var(--accent)] font-normal sm:before:content-['_·_'] sm:before:text-[var(--text-faint)]">{exp.company}</span>
               </h3>
-              <span className="text-xs sm:text-sm text-[var(--text-faint)] font-mono whitespace-nowrap">{exp.period} · {exp.location}</span>
+              <span className="text-xs sm:text-sm text-[var(--text-faint)] font-mono">{exp.period} · {exp.location}</span>
             </div>
           </div>
-          <button type="button" onClick={() => toggleExperience(exp.id)} aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${exp.company} experience`} className="shrink-0 -mt-1 -mr-1 inline-flex h-9 w-9 items-center justify-center rounded-md text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors">
+          <button type="button" onClick={() => toggleExperience(exp.id)} aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${exp.company} experience`} className="shrink-0 -mt-2 -mr-2 inline-flex h-11 w-11 items-center justify-center rounded-md text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors">
             {isExpanded ? <Minus size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
           </button>
         </div>
@@ -123,7 +113,7 @@ const ExperienceItemCard = ({
           </div>
         )}
         </motion.div>
-    </motion.article>
+    </article>
   );
 };
 

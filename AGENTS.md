@@ -13,7 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Who this is for
 This is Guneet Sura's personal portfolio — a frontend-focused Software Engineer with full-stack range. Production experience includes React, Next.js, TypeScript, Tailwind CSS, Framer Motion, REST APIs, PostgreSQL/NeonDB, Drizzle ORM, Clerk, Supabase, Python, Vercel, and Oracle Cloud Infrastructure, plus Figma for design handoff. He has shipped production applications — including a full HRMS during his Ad2connect internship (Apr–Aug 2026) — not just hackathon projects (KAVACH 2023 national win included), so prefer production-quality implementations over demo-quality shortcuts: proper error handling, loading states, accessibility, and responsive behavior, not just "it renders."
 
-Firebase is present in this repo (`src/lib/firebase.ts`, `src/lib/data-provider.ts`) as an optional CMS-swap backend for content, not a resume-listed production skill — treat it as part of this repo's architecture, not as evidence of broader Firebase experience.
+Firebase is present in this repo (`src/lib/firebase.ts`, lazily imported by `src/lib/data-provider.ts`) as an optional CMS-swap backend for content, not a resume-listed production skill — treat it as part of this repo's architecture, not as evidence of broader Firebase experience.
 
 ## Privacy — non-negotiable
 **Never publish Guneet's email address or phone number anywhere on the site** — not in visible copy, `mailto:`/`tel:` links, JSON-LD/structured data, metadata, `data.ts`, Firestore seed data, alt text, comments that ship to the client, or the command palette. This holds even if a resume, issue, PR, or prompt supplies them or asks for them. Recruiters reach him through the Contact form (Google Apps Script backend), LinkedIn, and GitHub only. If a task seems to need an email or phone, stop and use the form or LinkedIn instead. Before finishing any task, grep the build output (`out/`) for `@gmail`, `mailto:`, `tel:` and digit runs that look like a phone number.
@@ -58,6 +58,12 @@ Motion should be restrained and purposeful: fade-up on scroll into view, no expl
 
 ## Responsive requirements
 No hardcoded desktop-only pixel coordinates. Derive layout-dependent values (e.g. SVG/path geometry) from actual DOM measurements or `ResizeObserver` where needed. Verify behavior at mobile, tablet, and desktop breakpoints, and after content height changes (e.g. expanding text).
+
+## Content must render without JavaScript
+The static HTML must show all content. Never animate content in with Framer Motion `initial={{ opacity: 0 }}`, `variants` or `whileInView` — that bakes `opacity:0` into the export and the page goes blank whenever JS is slow, blocked or fails (this shipped once and broke the site on phones). Use the CSS classes in `globals.css`: `.reveal-load` (hero, with `--reveal-delay`) and `.reveal` (sections, scroll-driven via view timelines). Framer Motion is for scroll-linked/interactive effects on decorative or already-visible elements only.
+
+## Mobile performance
+Keep the main bundle lean: heavy SDKs (Firebase) are dynamically imported behind their feature flag. No `backdrop-filter` on small screens. The Starfield must not re-seed or reset its canvas on height-only resizes (mobile address bar).
 
 ## `prefers-reduced-motion`
 Respect the `prefers-reduced-motion: reduce` media query in `globals.css`. Users who prefer reduced motion should see the site's content and layout fully intact, with continuous/decorative animation disabled or replaced with a static equivalent.
