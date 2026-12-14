@@ -6,7 +6,7 @@
  *   1. Honeypot: the hidden `website` field must be empty (bots fill it).
  *   2. Fill time: the form must have been open ≥ 3 s (`elapsedMs`).
  *   3. Field + content rules (mirrors src/lib/contact-validation.ts).
- *   4. Cloudflare Turnstile token verified with Siteverify.
+ *   4. Cloudflare Turnstile token verified with Siteverify (and never accepted twice).
  *   5. Duplicate + rate limits (CacheService, 6 h window): same email+message
  *      once; ≤ 3 requests per email; ≤ 30 requests per hour overall.
  *   6. Append the request to the private Google Sheet ("Resume requests" tab).
@@ -214,6 +214,13 @@ function verifyTurnstile(token) {
   const secret = properties.getProperty('TURNSTILE_SECRET_KEY');
   if (!secret) return { ok: false, reason: 'not_configured' };
   if (typeof token !== 'string' || !token || token.length > 2048) return { ok: false, reason: 'missing_token' };
+
+  // Single-use guard: Siteverify was observed accepting a replayed token, so remember every
+  // redeemed token (hashed) for its 5-minute lifetime and refuse reuse ourselves.
+  const cache = CacheService.getScriptCache();
+  const tokenKey = 'tok:' + digest(token);
+  if (cache.get(tokenKey)) return { ok: false, reason: 'token_reused' };
+  cache.put(tokenKey, '1', 300);
 
   let data;
   try {
