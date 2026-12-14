@@ -38,6 +38,13 @@ google-apps-script/   Contact form backend (see docs/contact-form-setup.md)
   small/low-power devices.
 - **No backdrop blur on phones** (it re-blurs the animated canvas every frame); blur is enabled
   only at `min-width: 768px` with a hover-capable pointer.
+- **LCP:** the hero name and tagline use `.reveal-load--lcp` (slide only, never `opacity:0`),
+  so the largest paint isn't delayed by the entrance animation.
+- **SEO/sharing:** `app/opengraph-image.png` (+ `.alt.txt`) feeds `og:image`/`twitter:image`
+  (`summary_large_image`), `app/apple-icon.png` the iOS icon, `app/manifest.ts` the web manifest,
+  plus `robots.ts`, `sitemap.ts` and Person/WebSite JSON-LD in `page.tsx`. Static `.png` files are
+  used (not generated `opengraph-image.tsx`) because GitHub Pages serves extensionless files as
+  `application/octet-stream`.
 - Mobile: form fields are 16px (no iOS focus zoom), tap targets ≥ 44px, safe-area insets are
   handled (`viewport-fit=cover`).
 
