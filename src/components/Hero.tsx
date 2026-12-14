@@ -147,9 +147,9 @@ const Hero: React.FC = () => {
           <span className="status-pill__dot" aria-hidden="true" />
           <span className="font-signal text-[11px] tracking-[0.18em] uppercase">{profile.status ?? 'Available for work'}</span>
         </p>
-        <h1 style={revealStyle(0.1)} className="reveal-load hero-name">{profile.name}</h1>
+        <h1 style={revealStyle(0)} className="reveal-load reveal-load--lcp hero-name">{profile.name}</h1>
         <p style={revealStyle(0.2)} className="reveal-load mt-3 text-xl sm:text-2xl text-[var(--text-muted)]">{profile.title}</p>
-        <p style={revealStyle(0.3)} className="reveal-load mt-5 text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-lg">{profile.tagline}</p>
+        <p style={revealStyle(0.1)} className="reveal-load reveal-load--lcp mt-5 text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-lg">{profile.tagline}</p>
         <div style={revealStyle(0.4)} className="reveal-load mt-8 flex flex-wrap items-center gap-3">
           <a href="#projects" className="btn-primary">View my work <ArrowRight size={16} aria-hidden="true" /></a>
           <a href="#contact" className="btn-secondary">Get in touch</a>

@@ -36,8 +36,9 @@ export const metadata: Metadata = {
     title: 'Guneet Sura | Frontend Software Engineer',
     description: 'Production web applications, interfaces, and engineering work by Guneet Sura.',
   },
+  // og:image / twitter:image come from app/opengraph-image.tsx (generated at build).
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
     title: 'Guneet Sura | Frontend Software Engineer',
     description: 'Production web applications, interfaces, and engineering work by Guneet Sura.',
   },

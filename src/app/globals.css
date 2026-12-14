@@ -1066,6 +1066,13 @@ kbd {
 }
 /* Hero: plays once on first paint (no JS). */
 .reveal-load { animation: reveal-up 0.7s ease-out both; animation-delay: var(--reveal-delay, 0s); }
+/* LCP-critical text (the hero name/tagline) only slides — it stays at opacity 1,
+   so the browser paints it (and records LCP) on first frame instead of after the fade. */
+@keyframes reveal-rise {
+  from { transform: translateY(var(--reveal-y, 18px)); }
+  to { transform: none; }
+}
+.reveal-load--lcp { animation-name: reveal-rise; }
 
 /* Sections: scroll-linked where the browser supports view timelines; elsewhere
    the content is simply shown, never hidden. */
