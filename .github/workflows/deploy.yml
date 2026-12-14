@@ -16,10 +16,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Build and deploy are separate jobs (GitHub's recommended Pages layout): the
+  # artifact is fully finalized when the build job ends, so deploy-pages can't race
+  # it ("No artifacts named github-pages were found" when both ran in one job).
+  build:
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_CONTACT_FORM_ENDPOINT: ${{ secrets.CONTACT_FORM_ENDPOINT || vars.CONTACT_FORM_ENDPOINT }}
@@ -50,6 +50,13 @@ jobs:
         with:
           path: ./out
 
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
