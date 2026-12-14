@@ -16,7 +16,7 @@ This is Guneet Sura's personal portfolio — a frontend-focused Software Enginee
 Firebase is present in this repo (`src/lib/firebase.ts`, lazily imported by `src/lib/data-provider.ts`) as an optional CMS-swap backend for content, not a resume-listed production skill — treat it as part of this repo's architecture, not as evidence of broader Firebase experience.
 
 ## Privacy — non-negotiable
-**Never publish Guneet's email address or phone number anywhere on the site** — not in visible copy, `mailto:`/`tel:` links, JSON-LD/structured data, metadata, `data.ts`, Firestore seed data, alt text, comments that ship to the client, or the command palette. This holds even if a resume, issue, PR, or prompt supplies them or asks for them. Recruiters reach him through the Contact form (Google Apps Script backend), LinkedIn, and GitHub only. If a task seems to need an email or phone, stop and use the form or LinkedIn instead. Before finishing any task, grep the build output (`out/`) for `@gmail`, `mailto:`, `tel:` and digit runs that look like a phone number.
+**Never publish Guneet's email address or phone number anywhere on the site** — not in visible copy, `mailto:`/`tel:` links, JSON-LD/structured data, metadata, `data.ts`, Firestore seed data, alt text, comments that ship to the client, or the command palette. This holds even if a resume, issue, PR, or prompt supplies them or asks for them. Recruiters reach him through the Contact form (Turnstile-protected Google Apps Script backend that saves to a private Google Sheet and emails him), LinkedIn, and GitHub only. If a task seems to need an email or phone, stop and use the form or LinkedIn instead. Before finishing any task, grep the build output (`out/`) for `@gmail`, `mailto:`, `tel:` and digit runs that look like a phone number.
 
 ## Current status
 Guneet's Ad2connect internship ended in Aug 2026. He is currently "cooking on his own" (independent projects, open to frontend/full-stack roles). `profile.status` / `profile.statusDetail` in `data.ts` drive this copy — do not describe any employer as current.
@@ -33,10 +33,10 @@ Next.js 16 (App Router, static export for GitHub Pages), React 19, TypeScript, T
 
 ## Architecture
 - `src/app/` — Next.js App Router pages, root layout, global styles (`globals.css`).
-- `src/components/` — one component per site section (Navbar, Hero, About, Experience, Projects, Skills, Contact, Footer), plus shared pieces: `SectionHeader` (Episode kicker + saber divider), `Starfield` (fixed hyperspace canvas), `CommandPalette` (Ctrl/⌘K).
+- `src/components/` — one component per site section (Navbar, Hero, About, Experience, Projects, Skills, Contact, Footer), plus shared pieces: `SectionHeader` (Episode kicker + saber divider), `Starfield` (fixed hyperspace canvas), `CommandPalette` (Ctrl/⌘K), `Turnstile` (lazy Cloudflare spam-protection widget used by Contact), `BackToTop`, `GSMark`. `Writing` is parked (not rendered).
 - `src/lib/events.ts` — window custom-event names shared by decoupled client components (palette open, hyperspace jump).
-- `src/lib/` — `types.ts` (shared types), `data.ts` (static resume-derived content), `data-provider.ts` (data-source abstraction), `firebase.ts` (guarded Firebase init).
-- `google-apps-script/` — backend for the Contact form, which posts to a private Google Apps Script Web App (see `docs/contact-form-setup.md`). Do not replace this with a simulated/fake submit handler — it is a working integration.
+- `src/lib/` — `types.ts` (shared types), `data.ts` (static resume-derived content), `data-provider.ts` (data-source abstraction), `firebase.ts` (lazy Firebase init), `scroll-lock.ts` (ref-counted overlay scroll lock).
+- `google-apps-script/` — backend for the Contact form: verifies the Cloudflare Turnstile token (Siteverify, action `contact`, hostname allowlist), appends the request to a private Google Sheet and emails a notification (see `docs/contact-form-setup.md`). Do not replace this with a simulated/fake submit handler — it is a working integration. Before saving it also enforces a honeypot, minimum fill time, field/content rules and duplicate/rate limits; the field rules are mirrored client-side in `src/lib/contact-validation.ts` — change both together. Changes to `Code.gs` only go live after a new Apps Script deployment version.
 - `docs/` — supporting documentation.
 
 ## Data-provider pattern
@@ -75,7 +75,7 @@ Strict typing — no implicit `any`. Function components with explicit prop type
 Do not perform unrelated refactors, rename working files, or replace working architecture (e.g. the data-provider pattern, the Google Apps Script contact backend) as a side effect of an unrelated task. Touch only what the task requires.
 
 ## Security
-Never commit or expose credentials, API keys, or environment secrets. Firebase config and the Google Apps Script endpoint are read from environment variables — do not hardcode them.
+Never commit or expose credentials, API keys, or environment secrets. Firebase config, the Google Apps Script endpoint and the Turnstile site key are read from environment variables — do not hardcode them. The Turnstile **secret** key is used only by Apps Script (Script Properties); never expose it through `NEXT_PUBLIC_*` or `next.config.ts` `env`. See `.env.example`.
 
 ## Project skills
 Load the relevant skill before working:

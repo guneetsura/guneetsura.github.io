@@ -18,10 +18,11 @@ Portfolio of [Guneet Sura](https://github.com/guneetsura), a frontend-focused so
 ```
 src/
   app/          layout (fonts, viewport, metadata), page, globals.css (tokens + all custom classes)
-  components/   one component per section + shared pieces (SectionHeader, Starfield, CommandPalette)
+  components/   one component per section + shared pieces (SectionHeader, Starfield, CommandPalette,
+                Turnstile — lazy Cloudflare widget for the contact form)
   lib/          data.ts (content) · data-provider.ts (static ⇄ Firestore switch) · firebase.ts (lazy)
                 events.ts (window events) · scroll-lock.ts (shared overlay scroll lock) · types.ts
-google-apps-script/   Contact form backend (see docs/contact-form-setup.md)
+google-apps-script/   Contact form backend: Turnstile check → Google Sheet → email (docs/contact-form-setup.md)
 .agents/skills/       Design system, UI/UX checklist and engineering workflow for contributors/agents
 ```
 
@@ -68,6 +69,24 @@ npm run build
 
 `main` auto-deploys to GitHub Pages via `.github/workflows/deploy.yml`. The workflow builds a static export to `out/`, uploads it, and verifies the live site responds after deploy.
 
-## Contact Form Backend
+## Contact form
 
-The form posts to a private Google Apps Script Web App. See [docs/contact-form-setup.md](docs/contact-form-setup.md) for how storage, notifications, and the GitHub Actions endpoint variable work.
+Submissions are handled by a private **Google Apps Script** Web App (`google-apps-script/Code.gs`).
+Each request must pass server-side spam checks — honeypot, minimum fill time, field/content rules,
+**Cloudflare Turnstile**, duplicate and rate limits — before it is **saved to a private Google Sheet**
+(`Resume requests` tab) and **emailed** to Guneet's private inbox (reply-to = visitor). The form mirrors
+the field rules (`src/lib/contact-validation.ts`) for instant feedback.
+No email address is ever exposed on the site. Setup, keys and verification steps:
+[docs/contact-form-setup.md](docs/contact-form-setup.md).
+
+## Environment variables
+
+See [`.env.example`](.env.example). Only public, build-time values are used by the site:
+
+| Variable | Used for | Set in CI from |
+|---|---|---|
+| `NEXT_PUBLIC_CONTACT_FORM_ENDPOINT` | Apps Script `/exec` URL | repo variable/secret `CONTACT_FORM_ENDPOINT` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (or `TURNSTILE_SITE_KEY` locally) | Turnstile widget | repo variable `TURNSTILE_SITE_KEY` |
+| `NEXT_PUBLIC_USE_FIREBASE` + `NEXT_PUBLIC_FIREBASE_*` | optional Firestore content | not set (static data) |
+
+`TURNSTILE_SECRET_KEY` is **not** read by the build; it is used by Apps Script (Script Properties).
