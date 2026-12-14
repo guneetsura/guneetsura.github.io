@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useCallback, useEffect, useRef, useState, ChangeEvent, FormEvent } from 'react';
 import { AlertTriangle, ArrowUpRight, Check, ChevronDown, Feather, MapPin, Send, X, Zap } from 'lucide-react';
@@ -7,6 +7,7 @@ import { getProfile } from '@/lib/data-provider';
 import { portfolioData } from '@/lib/data';
 import { Profile, ContactFormData, SubmitStatus } from '@/lib/types';
 import { lockScroll } from '@/lib/scroll-lock';
+import { LIMITS, REQUEST_TYPES, validateContactField, ContactField } from '@/lib/contact-validation';
 import Turnstile, { TurnstileHandle } from './Turnstile';
 
 const GithubIcon = () => <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></svg>;
@@ -16,27 +17,25 @@ const EMPTY_FORM: ContactFormData = { name: '', email: '', subject: '', message:
 /** Public Turnstile site key (build-time). The secret lives only in the Apps Script backend. */
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
-/** Why a submission failed — drives the dialog copy. */
-type FailureReason = 'verification' | 'other';
+/** Why a submission failed — drives the dialog copy. Mirrors the backend's `error` codes. */
+type FailureReason = 'verification' | 'rate_limited' | 'duplicate' | 'invalid' | 'other';
 const SWOOSH_MIN_MS = 600;
+/** localStorage key for the post-send cooldown. */
+const LAST_SENT_KEY = 'contact:lastSentAt';
 
-type FieldName = 'name' | 'email' | 'message';
+type FieldName = ContactField;
 type FieldErrors = Partial<Record<FieldName, string>>;
 type FieldTouched = Partial<Record<FieldName, boolean>>;
 
-const validateField = (field: FieldName, value: string): string => {
-  switch (field) {
-    case 'name':
-      return value.trim() ? '' : 'Please enter your name';
-    case 'email': {
-      if (!value.trim()) return 'Please enter your email';
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? '' : 'Enter a valid email address';
-    }
-    case 'message':
-      return value.trim().length >= 10 ? '' : 'Message should be at least 10 characters';
-    default:
-      return '';
-  }
+/** Rules live in src/lib/contact-validation.ts and are re-checked by the Apps Script backend. */
+const validateField = validateContactField;
+
+const FAILURE_COPY: Record<FailureReason, { title: string; text: string }> = {
+  verification: { title: 'Verification failed', text: "We couldn't confirm you're human. Your message is still in the form — wait for the check to finish, then send again." },
+  rate_limited: { title: 'Too many requests', text: "Guneet has received several requests from you recently. He'll get back to you — or message him on LinkedIn." },
+  duplicate: { title: 'Already received', text: 'This exact request was already sent. No need to send it again — Guneet will reply soon.' },
+  invalid: { title: 'Please check the form', text: 'Some details didn\u2019t pass validation. Fix the highlighted field and send again.' },
+  other: { title: 'Something went wrong', text: "The request didn't go through. Your message is still in the form — try again, or message Guneet on LinkedIn." },
 };
 
 const Contact: React.FC = () => {
@@ -50,6 +49,12 @@ const Contact: React.FC = () => {
   const [failure, setFailure] = useState<FailureReason>('other');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [captchaError, setCaptchaError] = useState('');
+  const [formNotice, setFormNotice] = useState('');
+  /** Honeypot: hidden from people, often auto-filled by bots. Must stay empty. */
+  const [website, setWebsite] = useState('');
+  /** When the form became available — submissions faster than LIMITS.minFillMs look automated. */
+  const startedAt = useRef(0);
+  useEffect(() => { startedAt.current = Date.now(); }, []);
   const endpoint = process.env.NEXT_PUBLIC_CONTACT_FORM_ENDPOINT;
   const turnstileRef = useRef<TurnstileHandle>(null);
 
@@ -133,6 +138,7 @@ const Contact: React.FC = () => {
     setTouched({ name: true, email: true, message: true });
 
     const firstInvalid = (['name', 'email', 'message'] as FieldName[]).find((field) => nextErrors[field]);
+    setFormNotice('');
     if (firstInvalid) {
       document.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus();
       return;
@@ -141,6 +147,13 @@ const Contact: React.FC = () => {
     if (!endpoint) {
       setFailure('other');
       setStatus('error');
+      return;
+    }
+
+    // Gentle client-side cooldown after a successful send (the backend enforces real limits).
+    const lastSent = Number(window.localStorage.getItem(LAST_SENT_KEY) || 0);
+    if (Date.now() - lastSent < LIMITS.cooldownMs) {
+      setFormNotice('Your last request just went through — please wait a minute before sending another.');
       return;
     }
 
@@ -161,6 +174,8 @@ const Contact: React.FC = () => {
         subject: requestType,
         requestType,
         message: formData.message,
+        website, // honeypot
+        elapsedMs: String(Date.now() - startedAt.current),
       });
       if (turnstileToken) body.set('cf-turnstile-response', turnstileToken);
 
@@ -171,20 +186,34 @@ const Contact: React.FC = () => {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
         body: body.toString(),
       });
-      const result = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      const result = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; field?: FieldName; message?: string }
+        | null;
 
       const remaining = Math.max(0, SWOOSH_MIN_MS - (Date.now() - started));
       await new Promise((resolve) => setTimeout(resolve, remaining));
       setSwooshing(false);
 
       if (result?.ok) {
+        window.localStorage.setItem(LAST_SENT_KEY, String(Date.now()));
         setStatus('success');
         setFormData(EMPTY_FORM);
         setErrors({});
         setTouched({});
       } else {
         // Keep the visitor's input so they can retry.
-        setFailure(result?.error === 'verification_failed' ? 'verification' : 'other');
+        const code = result?.error;
+        if (code === 'invalid_field' && result?.field) {
+          // The backend's message for a field the client let through: show it inline.
+          setErrors((previous) => ({ ...previous, [result.field as FieldName]: result.message || 'Please check this field' }));
+        }
+        setFailure(
+          code === 'verification_failed' ? 'verification'
+            : code === 'rate_limited' ? 'rate_limited'
+              : code === 'duplicate' ? 'duplicate'
+                : code === 'invalid_field' || code === 'invalid_submission' ? 'invalid'
+                  : 'other',
+        );
         setStatus('error');
       }
     } catch {
@@ -195,7 +224,7 @@ const Contact: React.FC = () => {
       // Turnstile tokens are single-use: always fetch a fresh one for the next attempt.
       turnstileRef.current?.reset();
     }
-  }, [endpoint, formData, requestType, turnstileToken]);
+  }, [endpoint, formData, requestType, turnstileToken, website]);
 
   /** Close the error dialog and return to the form; the widget re-verifies automatically. */
   const retry = () => {
@@ -251,7 +280,7 @@ const Contact: React.FC = () => {
           <div className="grid sm:grid-cols-2 gap-4">
             <label className="block text-xs text-[var(--text-faint)]">Name
               <span className="relative block mt-2">
-                <input name="name" type="text" required value={formData.name} onChange={handleChange} onBlur={handleBlur} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'name-error' : undefined} className={`form-field ${errors.name ? 'form-field-error' : ''}`} placeholder="Your name" autoComplete="name" />
+                <input name="name" type="text" required value={formData.name} onChange={handleChange} onBlur={handleBlur} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'name-error' : undefined} className={`form-field ${errors.name ? 'form-field-error' : ''}`} placeholder="Your name" autoComplete="name" maxLength={LIMITS.nameMax} />
                 {isFieldValid('name') && <Check size={15} aria-hidden="true" className="field-valid-icon" />}
               </span>
               {errors.name && (
@@ -262,7 +291,7 @@ const Contact: React.FC = () => {
             </label>
             <label className="block text-xs text-[var(--text-faint)]">Reply email
               <span className="relative block mt-2">
-                <input name="email" type="email" required value={formData.email} onChange={handleChange} onBlur={handleBlur} spellCheck={false} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'email-error' : undefined} className={`form-field ${errors.email ? 'form-field-error' : ''}`} placeholder="you@example.com" autoComplete="email" />
+                <input name="email" type="email" required value={formData.email} onChange={handleChange} onBlur={handleBlur} spellCheck={false} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'email-error' : undefined} className={`form-field ${errors.email ? 'form-field-error' : ''}`} placeholder="you@example.com" autoComplete="email" maxLength={LIMITS.emailMax} />
                 {isFieldValid('email') && <Check size={15} aria-hidden="true" className="field-valid-icon" />}
               </span>
               {errors.email && (
@@ -275,24 +304,33 @@ const Contact: React.FC = () => {
           <label className="block text-xs text-[var(--text-faint)]">Request type
             <span className="relative mt-2 block">
               <select value={requestType} onChange={(event) => setRequestType(event.target.value)} className="form-field appearance-none cursor-pointer pr-10">
-                <option>Resume request</option>
-                <option>Hiring conversation</option>
-                <option>Project discussion</option>
+                {REQUEST_TYPES.map((type) => <option key={type}>{type}</option>)}
               </select>
               <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] transition-transform duration-200" />
             </span>
           </label>
           <label className="block text-xs text-[var(--text-faint)]">Message
             <span className="relative block mt-2">
-              <textarea name="message" required rows={5} value={formData.message} onChange={handleChange} onBlur={handleBlur} aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? 'message-error' : undefined} className={`form-field resize-none ${errors.message ? 'form-field-error' : ''}`} placeholder="A little context helps me reply well" />
+              <textarea name="message" required rows={5} maxLength={LIMITS.messageMax} value={formData.message} onChange={handleChange} onBlur={handleBlur} aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? 'message-error message-count' : 'message-count'} className={`form-field resize-none ${errors.message ? 'form-field-error' : ''}`} placeholder="A little context helps me reply well" />
               {isFieldValid('message') && <Check size={15} aria-hidden="true" className="field-valid-icon field-valid-icon--textarea" />}
             </span>
-            {errors.message && (
-              <p id="message-error" role="alert" className="field-error">
-                <AlertTriangle size={12} aria-hidden="true" /> {errors.message}
-              </p>
-            )}
+            <span className="flex items-start justify-between gap-3">
+              {errors.message ? (
+                <span id="message-error" role="alert" className="field-error">
+                  <AlertTriangle size={12} aria-hidden="true" /> {errors.message}
+                </span>
+              ) : <span />}
+              <span id="message-count" className="mt-[0.4rem] shrink-0 font-mono text-[0.7rem] text-[var(--text-faint)]">
+                {formData.message.trim().length}/{LIMITS.messageMax}
+              </span>
+            </span>
           </label>
+          {/* Honeypot: invisible to people and assistive tech; bots that fill every field get rejected server-side. */}
+          <div className="honeypot" aria-hidden="true">
+            <label>Website
+              <input type="text" name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} />
+            </label>
+          </div>
           <input type="hidden" name="subject" value={requestType} />
           {TURNSTILE_SITE_KEY && (
             <div className="turnstile-wrap">
@@ -312,6 +350,11 @@ const Contact: React.FC = () => {
                 </p>
               )}
             </div>
+          )}
+          {formNotice && (
+            <p role="status" className="field-error !text-[var(--text-muted)]">
+              <AlertTriangle size={12} aria-hidden="true" /> {formNotice}
+            </p>
           )}
           <button ref={submitRef} type="submit" disabled={status === 'submitting'} className="btn-primary disabled:opacity-60 disabled:cursor-not-allowed">
             <Send size={16} /> {status === 'submitting' ? 'Sending…' : 'Send request'}
@@ -341,17 +384,15 @@ const Contact: React.FC = () => {
               </div>
               <p className="modal-eyebrow">{status === 'success' ? 'Signal locked' : 'Signal lost'}</p>
               <h3 id="contact-dialog-title" className="modal-title">
-                {status === 'success' ? 'Request received!' : failure === 'verification' ? 'Verification failed' : 'Something went wrong'}
+                {status === 'success' ? 'Request received!' : FAILURE_COPY[failure].title}
               </h3>
               <p className="modal-text">
                 {status === 'success'
                   ? "Guneet will reply soon. Expect a response within a couple of days."
-                  : failure === 'verification'
-                    ? "We couldn't confirm you're human. Your message is still in the form — wait for the check to finish, then send again."
-                    : "The request didn't go through. Your message is still in the form — try again, or message Guneet on LinkedIn."}
+                  : FAILURE_COPY[failure].text}
               </p>
               <div className="modal-actions">
-                {status === 'error' && (
+                {status === 'error' && failure !== 'duplicate' && failure !== 'rate_limited' && (
                   <button type="button" onClick={retry} className="btn-primary">
                     <Send size={15} /> Try again
                   </button>

@@ -71,9 +71,11 @@ npm run build
 
 ## Contact form
 
-Submissions are protected by **Cloudflare Turnstile** and handled by a private **Google Apps Script**
-Web App (`google-apps-script/Code.gs`): each request is verified with Turnstile, **saved to a private
-Google Sheet** (`Resume requests` tab) and **emailed** to Guneet's private inbox (reply-to = visitor).
+Submissions are handled by a private **Google Apps Script** Web App (`google-apps-script/Code.gs`).
+Each request must pass server-side spam checks — honeypot, minimum fill time, field/content rules,
+**Cloudflare Turnstile**, duplicate and rate limits — before it is **saved to a private Google Sheet**
+(`Resume requests` tab) and **emailed** to Guneet's private inbox (reply-to = visitor). The form mirrors
+the field rules (`src/lib/contact-validation.ts`) for instant feedback.
 No email address is ever exposed on the site. Setup, keys and verification steps:
 [docs/contact-form-setup.md](docs/contact-form-setup.md).
 
