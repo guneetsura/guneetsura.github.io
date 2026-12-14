@@ -14,7 +14,7 @@ description: Engineering workflow for Guneet's Next.js 16 static-export portfoli
 - App Router with `output: "export"` (GitHub Pages): no server actions, route handlers with dynamic data, `next/image` optimisation, cookies/headers, or ISR.
 - Content comes from `src/lib/data.ts` through `src/lib/data-provider.ts` getters (Firestore fallback). New content types: add a type in `types.ts`, static data in `data.ts`, and a `getX()` with the same fallback pattern.
 - Resume updates: edit `data.ts` only, keep wording faithful to the resume, never mark a past job as current. Profile status lives in `profile.status` / `statusDetail`.
-- Contact form posts to the Google Apps Script endpoint (`NEXT_PUBLIC_CONTACT_FORM_ENDPOINT`); never replace it with a fake handler.
+- Contact form posts to the Google Apps Script endpoint (`NEXT_PUBLIC_CONTACT_FORM_ENDPOINT`) with a Cloudflare Turnstile token (`cf-turnstile-response`, action `contact`); Apps Script verifies it, saves to the Google Sheet and emails. Never replace it with a fake handler, never call Siteverify from the browser, and reset the widget after each submit (tokens are single-use). Setup: `docs/contact-form-setup.md`.
 - Cross-component communication: window custom events named in `src/lib/events.ts` — no global state library.
 - Components: typed function components, `'use client'` only where needed, one section per file, shared UI in small components (`SectionHeader`).
 - Styling: Tailwind utilities for layout; reusable visual patterns as named classes in `globals.css` using existing tokens.
@@ -36,4 +36,4 @@ Both lint and build must pass with zero TypeScript errors.
 
 ## Ship
 - Branch from `main`, keep commits scoped, open a PR describing what was verified (lint, build, screenshots, privacy grep). `main` auto-deploys to GitHub Pages.
-- Don't commit `.next/`, `out/`, `node_modules/`, or `.env*`.
+- Don't commit `.next/`, `out/`, `node_modules/`, or `.env*` (only `.env.example`, which holds variable names, never values).

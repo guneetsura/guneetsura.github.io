@@ -306,6 +306,13 @@
   .hero-grid { padding-top: 0; padding-bottom: 0; }
 }
 
+/* Turnstile: reserve the widget's height so the form doesn't jump when it renders.
+   Turnstile.tsx picks `compact` (150×140) when the form is < 300px wide, otherwise
+   `flexible` (65px tall); the container query mirrors that same threshold. */
+.turnstile-wrap { container-type: inline-size; }
+.turnstile-slot { min-height: 65px; }
+@container (max-width: 299px) { .turnstile-slot { min-height: 140px; } }
+
 /* Flash submit feedback */
 .field-valid-icon {
   position: absolute;

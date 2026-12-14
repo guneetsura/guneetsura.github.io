@@ -7,11 +7,17 @@ import { getProfile } from '@/lib/data-provider';
 import { portfolioData } from '@/lib/data';
 import { Profile, ContactFormData, SubmitStatus } from '@/lib/types';
 import { lockScroll } from '@/lib/scroll-lock';
+import Turnstile, { TurnstileHandle } from './Turnstile';
 
 const GithubIcon = () => <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></svg>;
 const LinkedinIcon = () => <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" /><rect width="4" height="12" x="2" y="9" /><circle cx="4" cy="4" r="2" /></svg>;
 
 const EMPTY_FORM: ContactFormData = { name: '', email: '', subject: '', message: '' };
+/** Public Turnstile site key (build-time). The secret lives only in the Apps Script backend. */
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+/** Why a submission failed — drives the dialog copy. */
+type FailureReason = 'verification' | 'other';
 const SWOOSH_MIN_MS = 600;
 
 type FieldName = 'name' | 'email' | 'message';
@@ -41,7 +47,11 @@ const Contact: React.FC = () => {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState<FieldTouched>({});
   const [swooshing, setSwooshing] = useState(false);
+  const [failure, setFailure] = useState<FailureReason>('other');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [captchaError, setCaptchaError] = useState('');
   const endpoint = process.env.NEXT_PUBLIC_CONTACT_FORM_ENDPOINT;
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
@@ -129,9 +139,16 @@ const Contact: React.FC = () => {
     }
 
     if (!endpoint) {
+      setFailure('other');
       setStatus('error');
       return;
     }
+
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setCaptchaError('Please complete the verification below before sending.');
+      return;
+    }
+    setCaptchaError('');
 
     setStatus('submitting');
     setSwooshing(true);
@@ -145,24 +162,46 @@ const Contact: React.FC = () => {
         requestType,
         message: formData.message,
       });
-      await fetch(endpoint, {
+      if (turnstileToken) body.set('cf-turnstile-response', turnstileToken);
+
+      // A "simple" CORS request (form-encoded POST, no custom headers): Apps Script
+      // answers with Access-Control-Allow-Origin: *, so the real result is readable.
+      const response = await fetch(endpoint, {
         method: 'POST',
-        mode: 'no-cors',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
         body: body.toString(),
       });
+      const result = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+
       const remaining = Math.max(0, SWOOSH_MIN_MS - (Date.now() - started));
       await new Promise((resolve) => setTimeout(resolve, remaining));
       setSwooshing(false);
-      setStatus('success');
-      setFormData(EMPTY_FORM);
-      setErrors({});
-      setTouched({});
+
+      if (result?.ok) {
+        setStatus('success');
+        setFormData(EMPTY_FORM);
+        setErrors({});
+        setTouched({});
+      } else {
+        // Keep the visitor's input so they can retry.
+        setFailure(result?.error === 'verification_failed' ? 'verification' : 'other');
+        setStatus('error');
+      }
     } catch {
       setSwooshing(false);
+      setFailure('other');
       setStatus('error');
+    } finally {
+      // Turnstile tokens are single-use: always fetch a fresh one for the next attempt.
+      turnstileRef.current?.reset();
     }
-  }, [endpoint, formData, requestType]);
+  }, [endpoint, formData, requestType, turnstileToken]);
+
+  /** Close the error dialog and return to the form; the widget re-verifies automatically. */
+  const retry = () => {
+    closeModal();
+    requestAnimationFrame(() => submitRef.current?.focus());
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -255,6 +294,25 @@ const Contact: React.FC = () => {
             )}
           </label>
           <input type="hidden" name="subject" value={requestType} />
+          {TURNSTILE_SITE_KEY && (
+            <div className="turnstile-wrap">
+              <Turnstile
+                ref={turnstileRef}
+                siteKey={TURNSTILE_SITE_KEY}
+                className="turnstile-slot"
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setCaptchaError('');
+                }}
+                onLoadError={() => setCaptchaError('Verification could not load. Disable content blockers for this site, or message Guneet on LinkedIn.')}
+              />
+              {captchaError && (
+                <p id="captcha-error" role="alert" className="field-error">
+                  <AlertTriangle size={12} aria-hidden="true" /> {captchaError}
+                </p>
+              )}
+            </div>
+          )}
           <button ref={submitRef} type="submit" disabled={status === 'submitting'} className="btn-primary disabled:opacity-60 disabled:cursor-not-allowed">
             <Send size={16} /> {status === 'submitting' ? 'Sending…' : 'Send request'}
           </button>
@@ -283,16 +341,18 @@ const Contact: React.FC = () => {
               </div>
               <p className="modal-eyebrow">{status === 'success' ? 'Signal locked' : 'Signal lost'}</p>
               <h3 id="contact-dialog-title" className="modal-title">
-                {status === 'success' ? 'Request received!' : 'Something went wrong'}
+                {status === 'success' ? 'Request received!' : failure === 'verification' ? 'Verification failed' : 'Something went wrong'}
               </h3>
               <p className="modal-text">
                 {status === 'success'
                   ? "Guneet will reply soon. Expect a response within a couple of days."
-                  : "The request didn't go through. Try again, or message Guneet on LinkedIn."}
+                  : failure === 'verification'
+                    ? "We couldn't confirm you're human. Your message is still in the form — wait for the check to finish, then send again."
+                    : "The request didn't go through. Your message is still in the form — try again, or message Guneet on LinkedIn."}
               </p>
               <div className="modal-actions">
                 {status === 'error' && (
-                  <button type="button" onClick={() => void submit()} className="btn-primary">
+                  <button type="button" onClick={retry} className="btn-primary">
                     <Send size={15} /> Try again
                   </button>
                 )}

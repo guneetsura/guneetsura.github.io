@@ -1,5 +1,31 @@
-﻿const HEADERS = ['Timestamp', 'Name', 'Reply email', 'Request type', 'Message', 'Status'];
+/**
+ * Portfolio contact form backend (Google Apps Script Web App).
+ *
+ * Flow for each POST from https://guneetsura.github.io:
+ *   1. Verify the Cloudflare Turnstile token (spam protection) — rejected requests
+ *      are never stored or emailed.
+ *   2. Validate the fields.
+ *   3. Append the request to the private Google Sheet ("Resume requests" tab).
+ *   4. Email a notification to NOTIFICATION_EMAIL (reply-to = the visitor).
+ *      If the Sheet write fails, an urgent email still delivers the request.
+ *
+ * Script Properties (Project Settings → Script Properties):
+ *   TURNSTILE_SECRET_KEY  required — Cloudflare Turnstile secret key.
+ *   NOTIFICATION_EMAIL    recommended — where notifications go (defaults to the deployer).
+ *   SPREADSHEET_ID        optional — target Sheet; auto-created if neither bound nor set.
+ *   TURNSTILE_HOSTNAMES   optional — comma-separated allowed hostnames
+ *                         (default: guneetsura.github.io).
+ *
+ * After editing this file: Deploy → Manage deployments → Edit → New version.
+ */
+
+const HEADERS = ['Timestamp', 'Name', 'Reply email', 'Request type', 'Message', 'Status'];
 const SPREADSHEET_ID_PROPERTY = 'SPREADSHEET_ID';
+
+const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+/** Must match TURNSTILE_ACTION in src/components/Turnstile.tsx. */
+const TURNSTILE_ACTION = 'contact';
+const DEFAULT_TURNSTILE_HOSTNAMES = 'guneetsura.github.io';
 
 function doGet() {
   const diagnostics = {
@@ -7,12 +33,21 @@ function doGet() {
     service: 'portfolio-contact',
     sheetReady: getSubmissionSheet() !== null,
     notificationEmailSet: Boolean(PropertiesService.getScriptProperties().getProperty('NOTIFICATION_EMAIL')),
+    turnstileConfigured: Boolean(PropertiesService.getScriptProperties().getProperty('TURNSTILE_SECRET_KEY')),
   };
   return jsonResponse(diagnostics);
 }
 
 function doPost(event) {
   const payload = parsePayload(event);
+
+  // 1. Spam protection first: nothing is stored or emailed unless Turnstile passes.
+  const verification = verifyTurnstile(payload['cf-turnstile-response']);
+  if (!verification.ok) {
+    console.warn('Turnstile rejected:', verification.reason);
+    return jsonResponse({ ok: false, error: verification.reason === 'not_configured' ? 'not_configured' : 'verification_failed' });
+  }
+
   const submission = {
     name: clean(payload.name),
     email: clean(payload.email),
@@ -54,6 +89,42 @@ function doPost(event) {
     return jsonResponse({ ok: true, results });
   }
   return jsonResponse({ ok: false, error: 'Unable to save submission or send notification.', results });
+}
+
+/**
+ * Redeems a Turnstile token with Cloudflare Siteverify (tokens are single-use).
+ * Passes only if success === true, the action matches and the hostname is allowed.
+ * Fails closed when the secret is missing so the form is never silently unprotected.
+ */
+function verifyTurnstile(token) {
+  const properties = PropertiesService.getScriptProperties();
+  const secret = properties.getProperty('TURNSTILE_SECRET_KEY');
+  if (!secret) return { ok: false, reason: 'not_configured' };
+  if (typeof token !== 'string' || !token || token.length > 2048) return { ok: false, reason: 'missing_token' };
+
+  let data;
+  try {
+    const response = UrlFetchApp.fetch(SITEVERIFY_URL, {
+      method: 'post',
+      payload: { secret: secret, response: token },
+      muteHttpExceptions: true,
+    });
+    if (response.getResponseCode() !== 200) return { ok: false, reason: `siteverify_http_${response.getResponseCode()}` };
+    data = JSON.parse(response.getContentText());
+  } catch (error) {
+    return { ok: false, reason: `siteverify_error: ${error}` };
+  }
+
+  if (data.success !== true) return { ok: false, reason: (data['error-codes'] || []).join(',') || 'not_successful' };
+  if (data.action !== TURNSTILE_ACTION) return { ok: false, reason: `unexpected_action:${data.action}` };
+
+  const allowed = (properties.getProperty('TURNSTILE_HOSTNAMES') || DEFAULT_TURNSTILE_HOSTNAMES)
+    .split(',')
+    .map((host) => host.trim())
+    .filter(Boolean);
+  if (allowed.indexOf(data.hostname) === -1) return { ok: false, reason: `unexpected_hostname:${data.hostname}` };
+
+  return { ok: true };
 }
 
 function parsePayload(event) {
