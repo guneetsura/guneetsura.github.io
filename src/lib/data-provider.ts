@@ -1,12 +1,3 @@
-import {
-  collection,
-  getDocs,
-  doc,
-  getDoc,
-  query,
-  orderBy,
-} from 'firebase/firestore';
-import { db, hasFirebaseConfig } from './firebase';
 import { portfolioData } from './data';
 import {
   Profile,
@@ -24,6 +15,9 @@ import {
  * config to read from Firestore instead of static data. Every function
  * falls back to static data if Firebase isn't configured or a read fails.
  *
+ * The Firebase SDK is loaded with a dynamic import only when the switch is on,
+ * so the default static build never downloads Firestore (~650 KB of JS).
+ *
  * Expected Firestore shape:
  *   profile/main       -> Profile
  *   experiences/{id}   -> ExperienceItem  (order by `order` asc)
@@ -34,13 +28,40 @@ import {
  *   writing/{id}       -> WritingItem     (order by `order` asc)
  */
 const USE_FIREBASE =
-  process.env.NEXT_PUBLIC_USE_FIREBASE === 'true' && hasFirebaseConfig();
+  process.env.NEXT_PUBLIC_USE_FIREBASE === 'true' &&
+  Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+
+type CollectionOptions = { ordered?: boolean; withId?: boolean };
+
+/** Reads a Firestore collection, or returns null so callers fall back to static data. */
+async function readCollection<T>(name: string, { ordered = false, withId = false }: CollectionOptions = {}): Promise<T[] | null> {
+  if (!USE_FIREBASE) return null;
+  try {
+    const [{ getDb }, { collection, getDocs, orderBy, query }] = await Promise.all([
+      import('./firebase'),
+      import('firebase/firestore'),
+    ]);
+    const db = getDb();
+    if (!db) return null;
+    const ref = collection(db, name);
+    const snap = await getDocs(ordered ? query(ref, orderBy('order', 'asc')) : ref);
+    if (snap.empty) return null;
+    return snap.docs.map((d) => (withId ? { id: d.id, ...d.data() } : d.data()) as T);
+  } catch (err) {
+    console.error(`Falling back to static ${name}:`, err);
+    return null;
+  }
+}
 
 export async function getProfile(): Promise<Profile> {
-  if (USE_FIREBASE && db) {
+  if (USE_FIREBASE) {
     try {
-      const snap = await getDoc(doc(db, 'profile', 'main'));
-      if (snap.exists()) return snap.data() as Profile;
+      const [{ getDb }, { doc, getDoc }] = await Promise.all([import('./firebase'), import('firebase/firestore')]);
+      const db = getDb();
+      if (db) {
+        const snap = await getDoc(doc(db, 'profile', 'main'));
+        if (snap.exists()) return snap.data() as Profile;
+      }
     } catch (err) {
       console.error('Falling back to static profile:', err);
     }
@@ -49,88 +70,25 @@ export async function getProfile(): Promise<Profile> {
 }
 
 export async function getExperiences(): Promise<ExperienceItem[]> {
-  if (USE_FIREBASE && db) {
-    try {
-      const q = query(collection(db, 'experiences'), orderBy('order', 'asc'));
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        return snap.docs.map((d) => ({ id: d.id, ...d.data() } as ExperienceItem));
-      }
-    } catch (err) {
-      console.error('Falling back to static experiences:', err);
-    }
-  }
-  return portfolioData.experiences;
+  return (await readCollection<ExperienceItem>('experiences', { ordered: true, withId: true })) ?? portfolioData.experiences;
 }
 
 export async function getProjects(): Promise<ProjectItem[]> {
-  if (USE_FIREBASE && db) {
-    try {
-      const q = query(collection(db, 'projects'), orderBy('order', 'asc'));
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        return snap.docs.map((d) => ({ id: d.id, ...d.data() } as ProjectItem));
-      }
-    } catch (err) {
-      console.error('Falling back to static projects:', err);
-    }
-  }
-  return portfolioData.projects;
+  return (await readCollection<ProjectItem>('projects', { ordered: true, withId: true })) ?? portfolioData.projects;
 }
 
 export async function getSkills(): Promise<SkillGroup[]> {
-  if (USE_FIREBASE && db) {
-    try {
-      const snap = await getDocs(collection(db, 'skills'));
-      if (!snap.empty) {
-        return snap.docs.map((d) => d.data() as SkillGroup);
-      }
-    } catch (err) {
-      console.error('Falling back to static skills:', err);
-    }
-  }
-  return portfolioData.skills;
+  return (await readCollection<SkillGroup>('skills')) ?? portfolioData.skills;
 }
 
 export async function getEducation(): Promise<Education[]> {
-  if (USE_FIREBASE && db) {
-    try {
-      const snap = await getDocs(collection(db, 'education'));
-      if (!snap.empty) {
-        return snap.docs.map((d) => d.data() as Education);
-      }
-    } catch (err) {
-      console.error('Falling back to static education:', err);
-    }
-  }
-  return portfolioData.education;
+  return (await readCollection<Education>('education')) ?? portfolioData.education;
 }
 
 export async function getAwards(): Promise<Award[]> {
-  if (USE_FIREBASE && db) {
-    try {
-      const snap = await getDocs(collection(db, 'awards'));
-      if (!snap.empty) {
-        return snap.docs.map((d) => d.data() as Award);
-      }
-    } catch (err) {
-      console.error('Falling back to static awards:', err);
-    }
-  }
-  return portfolioData.awards;
+  return (await readCollection<Award>('awards')) ?? portfolioData.awards;
 }
 
 export async function getWriting(): Promise<WritingItem[]> {
-  if (USE_FIREBASE && db) {
-    try {
-      const q = query(collection(db, 'writing'), orderBy('order', 'asc'));
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        return snap.docs.map((d) => ({ id: d.id, ...d.data() } as WritingItem));
-      }
-    } catch (err) {
-      console.error('Falling back to static writing:', err);
-    }
-  }
-  return portfolioData.writing;
+  return (await readCollection<WritingItem>('writing', { ordered: true, withId: true })) ?? portfolioData.writing;
 }

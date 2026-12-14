@@ -1,7 +1,6 @@
 ﻿'use client';
 
 import { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Trophy } from 'lucide-react';
 import { getProjects } from '@/lib/data-provider';
 import { portfolioData } from '@/lib/data';
@@ -21,19 +20,14 @@ const trackPointer = (event: React.PointerEvent<HTMLElement>) => {
 };
 
 const ProjectCard: React.FC<{ project: ProjectItem; index: number; lead: boolean }> = ({ project, index, lead }) => {
-  const reduced = Boolean(useReducedMotion());
   const primaryUrl = hasLink(project.live) ? project.live : hasLink(project.github) ? project.github : undefined;
   const titleId = `project-${project.id}-title`;
 
   return (
-    <motion.article
+    <article
       aria-labelledby={titleId}
-      initial={{ opacity: 0, y: reduced ? 0 : 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: reduced ? 0.01 : 0.55, delay: reduced ? 0 : (index % 2) * 0.06, ease: 'easeOut' }}
       onPointerMove={trackPointer}
-      className={`project-card group ${lead ? 'project-card--lead lg:col-span-2' : ''}`}
+      className={`project-card reveal group ${lead ? 'project-card--lead lg:col-span-2' : ''}`}
     >
       <div className={lead ? 'lg:grid lg:grid-cols-[1.3fr_1fr] lg:gap-10' : ''}>
         <div className="flex flex-col">
@@ -62,14 +56,14 @@ const ProjectCard: React.FC<{ project: ProjectItem; index: number; lead: boolean
             {project.technologies.map((tech) => <li key={tech} className="chip">{tech}</li>)}
           </ul>
           {(hasLink(project.github) || hasLink(project.live)) && (
-            <div className="relative z-10 flex gap-5 mt-5 pt-4 border-t border-[var(--border)]">
+            <div className="relative z-10 flex flex-wrap gap-x-5 mt-4 pt-2 border-t border-[var(--border)]">
               {hasLink(project.live) && (
-                <a href={project.live} target="_blank" rel="noopener noreferrer" className="text-link">
+                <a href={project.live} target="_blank" rel="noopener noreferrer" className="text-link min-h-11">
                   Live site <ArrowUpRight size={15} aria-hidden="true" /><span className="sr-only"> for {project.title} (opens in a new tab)</span>
                 </a>
               )}
               {hasLink(project.github) && (
-                <a href={project.github} target="_blank" rel="noopener noreferrer" className="text-link">
+                <a href={project.github} target="_blank" rel="noopener noreferrer" className="text-link min-h-11">
                   <Github size={15} /> Source<span className="sr-only"> for {project.title} (opens in a new tab)</span>
                 </a>
               )}
@@ -77,7 +71,7 @@ const ProjectCard: React.FC<{ project: ProjectItem; index: number; lead: boolean
           )}
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 };
 
@@ -100,7 +94,7 @@ const Projects: React.FC = () => {
         ))}
       </div>
       <p className="mt-10">
-        <a href="https://github.com/guneetsura" target="_blank" rel="noopener noreferrer" className="text-link">
+        <a href="https://github.com/guneetsura" target="_blank" rel="noopener noreferrer" className="text-link min-h-11">
           <Github size={16} /> More on GitHub <ArrowUpRight size={15} aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
         </a>
       </p>

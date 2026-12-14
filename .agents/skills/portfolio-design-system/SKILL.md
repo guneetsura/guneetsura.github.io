@@ -28,13 +28,14 @@ Fonts: Ubuntu (body + display, 700 for headings, tight tracking); **Bitcount Pro
 - `Starfield` — single fixed canvas; trigger a warp burst with `window.dispatchEvent(new Event(HYPERSPACE_EVENT))` from `src/lib/events.ts`. Never add a second canvas.
 - `CommandPalette` — add new destinations/actions to its `commands` array instead of new floating buttons.
 - `.icon-badge`, `.badge`, `.chip`, `.skill-chip`, `.text-link`, `.btn-primary`, `.btn-secondary`, `.icon-link` (44px touch target), `.project-card` (pointer spotlight via `--mx/--my`).
+- `lockScroll()` from `src/lib/scroll-lock.ts` for any new overlay (reference-counted, iOS-safe).
 - Flash runner + lightning in the Hero are hand-drawn SVG; keep them original.
 
 ## Layout patterns (from typeui.sh prompt catalogue)
 Hero: blueprint-framed split hero + stats row · About: split intro with card rows + mode tabs · Experience: scroll-charged lightning timeline · Projects: featured asymmetric grid (lead card spans 2 cols) · Skills: crosshair matrix (all categories visible, no tabs) · Contact: two-column (channels left, form right) · Footer: minimal social bar with terminal path.
 
 ## Motion rules
-Restrained: fade-up on enter (16px, 0.5–0.6s, once), springy toggles, scroll-linked effects must truly track scroll (`useScroll`/`useTransform`). Transform/opacity only. Every effect needs a `useReducedMotion()` / `prefers-reduced-motion` static fallback.
+Restrained: fade-up on enter via the CSS classes `.reveal` (sections, scroll-driven view timeline) and `.reveal-load` (hero, `--reveal-delay`); never hide content with Framer Motion `initial` opacity — the static HTML must show everything without JS. Springy toggles and scroll-linked effects (`useScroll`/`useTransform`) are fine on decorative or already-visible elements. Transform/opacity only. Every effect needs a `prefers-reduced-motion` static fallback. No `backdrop-filter` on phones.
 
 ## Copy voice
 Confident, plain, specific, a little playful in labels only ("Episode III", "Engage hyperdrive", "Where to, pilot?"). Body copy stays recruiter-clear: outcomes, stack, numbers from the resume. Never invent metrics or employers.

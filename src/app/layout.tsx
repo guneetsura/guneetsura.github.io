@@ -1,10 +1,19 @@
-﻿import { Ubuntu } from 'next/font/google';
+import { Bitcount_Prop_Single, Ubuntu } from 'next/font/google';
 import './globals.css';
-import type { Metadata } from 'next';
-/* eslint-disable @next/next/no-page-custom-font */
+import type { Metadata, Viewport } from 'next';
 
 const siteUrl = 'https://guneetsura.github.io';
-const ubuntu = Ubuntu({ subsets: ['latin'], variable: '--font-ubuntu', weight: ['400', '500', '700'] });
+const ubuntu = Ubuntu({ subsets: ['latin'], variable: '--font-ubuntu', weight: ['400', '500', '700'], display: 'swap' });
+// Self-hosted at build time: no render-blocking third-party stylesheet in <head>.
+const bitcount = Bitcount_Prop_Single({ subsets: ['latin'], variable: '--font-signal', weight: '400', display: 'swap', preload: false, adjustFontFallback: false });
+
+// viewport-fit=cover: the fixed header, back-to-top button and footer pad themselves with env(safe-area-inset-*).
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#07080C',
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -37,12 +46,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${ubuntu.variable}`}>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Bitcount+Prop+Single:slnt,wght@0,400&display=swap" rel="stylesheet" />
-      </head>
+    <html lang="en" className={`${ubuntu.variable} ${bitcount.variable}`}>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

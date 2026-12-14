@@ -16,7 +16,19 @@ interface Star {
 
 const STAR_DENSITY = 1 / 6500; // stars per CSS pixel²
 const MAX_STARS = 320;
+const MAX_STARS_LITE = 110; // phones, tablets and low-power devices
 const MAX_STREAK = 140; // px
+
+/** Small or low-power screens get fewer stars, a lower DPR and a slower idle cadence. */
+const isLiteDevice = (): boolean => {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.innerWidth < 768 ||
+    (nav.hardwareConcurrency ?? 8) <= 4 ||
+    (nav.deviceMemory ?? 8) <= 4
+  );
+};
 
 /**
  * Fixed deep-space backdrop. Stars twinkle at rest; scrolling quickly stretches
@@ -39,6 +51,7 @@ const Starfield: React.FC = () => {
 
     let width = 0;
     let height = 0;
+    let lite = isLiteDevice();
     let stars: Star[] = [];
     let raf = 0;
     let timer = 0;
@@ -49,7 +62,7 @@ const Starfield: React.FC = () => {
     let idleFrames = 0;
 
     const seed = () => {
-      const count = Math.min(MAX_STARS, Math.round(width * height * STAR_DENSITY));
+      const count = Math.min(lite ? MAX_STARS_LITE : MAX_STARS, Math.round(width * height * STAR_DENSITY));
       stars = Array.from({ length: count }, () => ({
         x: Math.random(),
         y: Math.random(),
@@ -59,17 +72,43 @@ const Starfield: React.FC = () => {
       }));
     };
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
+    /*
+     * Mobile browsers fire `resize` constantly while the address bar shows/hides.
+     * Resetting canvas.width clears it (a visible flash) and re-seeding makes the
+     * stars jump, so: size to the LARGEST height seen at this width (the fixed
+     * container clips the overflow), and only rebuild when the width really
+     * changes (rotation, desktop window resize) or the height grows.
+     */
+    const viewportHeight = () =>
+      Math.max(window.innerHeight, document.documentElement.clientHeight, window.visualViewport?.height ?? 0);
+
+    const resize = (force = false) => {
+      const nextWidth = window.innerWidth;
+      const nextHeight = viewportHeight();
+      const widthChanged = nextWidth !== width;
+      if (!force && !widthChanged && nextHeight <= height) return;
+
+      lite = isLiteDevice();
+      const dpr = Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2);
+      // Same width, taller viewport (bar hidden): grow in place, keep the stars.
+      height = widthChanged || force ? nextHeight : Math.max(height, nextHeight);
+      width = nextWidth;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      seed();
+      if (widthChanged || force || stars.length === 0) seed();
       draw(performance.now());
+    };
+
+    let resizeFrame = 0;
+    const onResize = () => {
+      if (resizeFrame) return;
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0;
+        resize();
+      });
     };
 
     const draw = (time: number) => {
@@ -136,7 +175,7 @@ const Starfield: React.FC = () => {
       if (idleFrames > 120) {
         timer = window.setTimeout(() => {
           raf = requestAnimationFrame(tick);
-        }, 80);
+        }, lite ? 160 : 80);
       } else {
         raf = requestAnimationFrame(tick);
       }
@@ -167,17 +206,18 @@ const Starfield: React.FC = () => {
       start();
     };
 
-    resize();
+    resize(true);
     start();
     window.addEventListener(HYPERSPACE_EVENT, onHyperspace);
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', start);
     motionQuery.addEventListener('change', onMotionChange);
 
     return () => {
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
-      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(resizeFrame);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener(HYPERSPACE_EVENT, onHyperspace);
       document.removeEventListener('visibilitychange', start);
       motionQuery.removeEventListener('change', onMotionChange);

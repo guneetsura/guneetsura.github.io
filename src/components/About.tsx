@@ -66,19 +66,12 @@ const About: React.FC = () => {
     getAwards().then(setAwards).catch(() => {});
   }, []);
 
-  const reveal = (delay = 0) => ({
-    initial: { opacity: 0, y: reduced ? 0 : 16 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, amount: 0.25 },
-    transition: { duration: reduced ? 0.01 : 0.6, delay: reduced ? 0 : delay, ease: 'easeOut' as const },
-  });
-
   return (
     <section id="about" aria-labelledby="about-title" className="section">
       <SectionHeader episode="I" label="About" title="A little more context" titleId="about-title" />
 
       <div className="grid lg:grid-cols-5 gap-10 lg:gap-14">
-        <motion.div {...reveal()} className="lg:col-span-3">
+        <div className="reveal lg:col-span-3">
           <ModeToggle mode={mode} onChange={setMode} />
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -130,11 +123,11 @@ const About: React.FC = () => {
               )}
             </motion.div>
           </AnimatePresence>
-        </motion.div>
+        </div>
 
         <div className="lg:col-span-2 grid gap-4 content-start">
           {profile.statusDetail && (
-            <motion.div {...reveal(0.05)} className="card hud-frame p-5 now-card">
+            <div className="reveal card hud-frame p-5 now-card">
               <div className="flex items-start gap-3">
                 <span className="icon-badge" aria-hidden="true"><Flame size={16} /></span>
                 <div>
@@ -143,11 +136,11 @@ const About: React.FC = () => {
                   <p className="text-sm text-[var(--text-muted)] mt-1 leading-relaxed">{profile.statusDetail}</p>
                 </div>
               </div>
-            </motion.div>
+            </div>
           )}
 
-          {education.map((edu, i) => (
-            <motion.div key={edu.institution} {...reveal(0.1 + i * 0.05)} className="card p-5">
+          {education.map((edu) => (
+            <div key={edu.institution} className="reveal card p-5">
               <div className="flex items-start gap-3">
                 <span className="icon-badge" aria-hidden="true"><GraduationCap size={16} /></span>
                 <div>
@@ -159,11 +152,11 @@ const About: React.FC = () => {
                   </p>
                 </div>
               </div>
-            </motion.div>
+            </div>
           ))}
 
-          {awards.map((award, i) => (
-            <motion.div key={award.title} {...reveal(0.15 + i * 0.05)} className="card p-5">
+          {awards.map((award) => (
+            <div key={award.title} className="reveal card p-5">
               <div className="flex items-start gap-3">
                 <span className="icon-badge" aria-hidden="true"><Trophy size={16} /></span>
                 <div>
@@ -175,7 +168,7 @@ const About: React.FC = () => {
                   </p>
                 </div>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>
