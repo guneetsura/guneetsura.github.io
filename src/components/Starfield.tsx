@@ -12,6 +12,8 @@ interface Star {
   twinkle: number;
   /** A few stars carry the amber "speed force" tint instead of white. */
   amber: boolean;
+  /** 0–1 fade-in, so stars recycled from the edges never pop into view. */
+  life: number;
 }
 
 const STAR_DENSITY = 1 / 6500; // stars per CSS pixel²
@@ -19,7 +21,19 @@ const MAX_STARS = 320;
 const MAX_STARS_LITE = 110; // phones, tablets and low-power devices
 const MAX_STREAK = 140; // px
 
-/** Small or low-power screens get fewer stars, a lower DPR and a slower idle cadence. */
+/** Outward drift per 60fps frame, as a fraction of a star's distance from the vanishing point. */
+const CRUISE = 0.0011; // slow, steady flow once the hero has been scrolled past
+const SCROLL_PUSH = 0.00005; // added per px/frame of scroll speed (capped below)
+const MAX_SPEED = 60; // px/frame
+/** Short streaks that stay on while flowing, so the vortex never collapses back to dots. */
+const CRUISE_WARP = 0.12;
+/** Scrolling only hints at warp; full-length streaks are kept for "Jump to lightspeed". */
+const SCROLL_WARP = 0.45;
+const FADE_IN_FRAMES = 70;
+/** Behind the hero the stars only twinkle, so ~30fps looks the same and halves the work. */
+const STILL_FRAME_MS = 30;
+
+/** Small or low-power screens get fewer stars and a lower DPR. */
 const isLiteDevice = (): boolean => {
   const nav = navigator as Navigator & { deviceMemory?: number };
   return (
@@ -31,12 +45,13 @@ const isLiteDevice = (): boolean => {
 };
 
 /**
- * Fixed deep-space backdrop. Stars twinkle at rest; scrolling quickly stretches
- * them into radial hyperspace streaks whose length tracks scroll velocity, so the
- * page literally "jumps to lightspeed" as you move through it.
+ * Fixed deep-space backdrop. Stars only twinkle behind the hero; once it has been
+ * scrolled past they become a hyperspace vortex: short streaks that keep flowing
+ * slowly out of the vanishing point for as long as the page is visible. Scrolling
+ * makes the flow faster and the streaks longer, then it eases back to the slow flow.
  *
  * Respects prefers-reduced-motion (draws one static frame), pauses while the tab
- * is hidden, and idles the animation loop once everything has settled.
+ * is hidden, and runs at ~30fps while the stars are only twinkling.
  */
 const Starfield: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -54,12 +69,12 @@ const Starfield: React.FC = () => {
     let lite = isLiteDevice();
     let stars: Star[] = [];
     let raf = 0;
-    let timer = 0;
     let velocity = 0; // smoothed px/frame
+    let pastHero = false;
+    let cruise = 0; // 0 (still) – 1 (full glide), eased so the drift never starts abruptly
     let boost = 0; // extra warp from the "Jump to lightspeed" command, decays over ~1.5s
     let lastScrollY = window.scrollY;
     let lastTime = performance.now();
-    let idleFrames = 0;
 
     const seed = () => {
       const count = Math.min(lite ? MAX_STARS_LITE : MAX_STARS, Math.round(width * height * STAR_DENSITY));
@@ -69,6 +84,7 @@ const Starfield: React.FC = () => {
         z: Math.random() ** 2,
         twinkle: Math.random() * Math.PI * 2,
         amber: Math.random() < 0.08,
+        life: 1,
       }));
     };
 
@@ -115,75 +131,77 @@ const Starfield: React.FC = () => {
       ctx.clearRect(0, 0, width, height);
       const cx = width / 2;
       const cy = height * 0.45;
-      const warp = Math.min(1, (Math.abs(velocity) + boost) / 40);
+      const scrollWarp = Math.min(1, Math.abs(velocity) / 40) * SCROLL_WARP;
+      const warp = Math.min(1, cruise * CRUISE_WARP + scrollWarp + boost / 40);
+      ctx.lineCap = 'round';
 
       for (const star of stars) {
         const px = star.x * width;
         const py = star.y * height;
-        const size = 0.4 + star.z * 1.4;
+        const size = 0.8 + star.z * 1.4;
         const pulse = reduced ? 1 : 0.65 + 0.35 * Math.sin(time / 900 + star.twinkle);
-        const alpha = (0.25 + star.z * 0.65) * pulse;
-        const color = star.amber ? `rgba(226, 169, 69, ${alpha})` : `rgba(237, 237, 240, ${alpha})`;
+        ctx.globalAlpha = (0.25 + star.z * 0.65) * pulse * star.life;
+        const color = star.amber ? '#E2A945' : '#EDEDF0';
 
-        if (warp > 0.02) {
-          // Radial streak away from the vanishing point.
-          const dx = px - cx;
-          const dy = py - cy;
-          const dist = Math.hypot(dx, dy) || 1;
-          const len = warp * MAX_STREAK * (0.3 + star.z) * (dist / Math.max(width, height));
+        // Radial streak trailing back towards the vanishing point.
+        const dx = px - cx;
+        const dy = py - cy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const len = warp * MAX_STREAK * (0.3 + star.z) * (dist / Math.max(width, height));
+        ctx.beginPath();
+        if (len > 0.5) {
           ctx.strokeStyle = color;
           ctx.lineWidth = size;
-          ctx.beginPath();
           ctx.moveTo(px, py);
           ctx.lineTo(px - (dx / dist) * len, py - (dy / dist) * len);
           ctx.stroke();
         } else {
           ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(px, py, size / 2 + 0.2, 0, Math.PI * 2);
+          ctx.arc(px, py, size / 2, 0, Math.PI * 2);
           ctx.fill();
         }
       }
+      ctx.globalAlpha = 1;
     };
 
     const tick = (time: number) => {
+      raf = requestAnimationFrame(tick);
+      const scrollY = window.scrollY;
+      const still = scrollY === lastScrollY && !pastHero && cruise < 0.01 && Math.abs(velocity) < 0.1 && boost === 0;
+      if (still && time - lastTime < STILL_FRAME_MS) return;
+
       const dt = Math.max(1, time - lastTime) / 16.67;
       lastTime = time;
-      const scrollY = window.scrollY;
       const instant = (scrollY - lastScrollY) / dt;
       lastScrollY = scrollY;
-      velocity += (instant - velocity) * 0.18;
+      // Ease towards the scroll speed (frame-rate independent): quick to respond, slow to let go,
+      // so the flow never drops abruptly when scrolling stops.
+      const ease = Math.abs(instant) > Math.abs(velocity) ? 0.9 : 0.965;
+      velocity += (instant - velocity) * (1 - Math.pow(ease, dt));
       boost = boost > 0.5 ? boost * Math.pow(0.95, dt) : 0;
-      const speed = Math.abs(velocity) + boost;
 
-      // Drift stars outward while warping so streaks feel like forward motion.
-      if (speed > 0.5) {
-        const push = Math.min(speed, 60) * 0.00004 * dt;
-        for (const star of stars) {
-          star.x += (star.x - 0.5) * push * (0.5 + star.z);
-          star.y += (star.y - 0.45) * push * (0.5 + star.z);
-          if (star.x < 0 || star.x > 1 || star.y < 0 || star.y > 1) {
-            star.x = 0.5 + (Math.random() - 0.5) * 0.6;
-            star.y = 0.45 + (Math.random() - 0.5) * 0.6;
-          }
+      cruise += ((pastHero ? 1 : 0) - cruise) * (1 - Math.pow(0.97, dt));
+
+      const step = Math.min(dt, 4); // no leap after a stalled frame
+      const speed = Math.min(Math.abs(velocity) + boost, MAX_SPEED);
+      const push = (cruise * CRUISE + speed * SCROLL_PUSH) * step;
+      for (const star of stars) {
+        star.life = Math.min(1, star.life + step / FADE_IN_FRAMES);
+        star.x += (star.x - 0.5) * push * (0.5 + star.z);
+        star.y += (star.y - 0.45) * push * (0.5 + star.z);
+        if (star.x < 0 || star.x > 1 || star.y < 0 || star.y > 1) {
+          // Recycle anywhere on screen: spreading evenly keeps the sky's density constant.
+          star.x = Math.random();
+          star.y = Math.random();
+          star.life = 0;
         }
       }
 
       draw(time);
-      // Keep twinkling, but at a lower cadence once scrolling has settled.
-      idleFrames = speed < 0.05 ? idleFrames + 1 : 0;
-      if (idleFrames > 120) {
-        timer = window.setTimeout(() => {
-          raf = requestAnimationFrame(tick);
-        }, lite ? 160 : 80);
-      } else {
-        raf = requestAnimationFrame(tick);
-      }
     };
 
     const start = () => {
       cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
       if (reduced || document.hidden) {
         draw(performance.now());
         return;
@@ -202,9 +220,16 @@ const Starfield: React.FC = () => {
     const onHyperspace = () => {
       if (reduced) return;
       boost = 60;
-      idleFrames = 0;
-      start();
     };
+
+    // The hero counts as passed once it has left the lower half of the viewport.
+    const hero = document.getElementById('home');
+    const heroObserver = new IntersectionObserver(
+      ([entry]) => { pastHero = !entry.isIntersecting; },
+      { rootMargin: '-50% 0px 0px 0px' },
+    );
+    if (hero) heroObserver.observe(hero);
+    else pastHero = true;
 
     resize(true);
     start();
@@ -215,8 +240,8 @@ const Starfield: React.FC = () => {
 
     return () => {
       cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
       cancelAnimationFrame(resizeFrame);
+      heroObserver.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener(HYPERSPACE_EVENT, onHyperspace);
       document.removeEventListener('visibilitychange', start);
