@@ -19,7 +19,10 @@ const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 /** Why a submission failed — drives the dialog copy. Mirrors the backend's `error` codes. */
 type FailureReason = 'verification' | 'rate_limited' | 'duplicate' | 'invalid' | 'other';
-const SWOOSH_MIN_MS = 600;
+/** Length of the submit animation (.flash-swoosh in globals.css), so a fast reply never cuts it short. */
+const SWOOSH_MS = 900;
+/** Original lightning bolt, left to right. The backward kinks are what make it read as lightning. */
+const BOLT_PATH = 'M10 52 L352 78 L300 34 L694 86 L640 40 L990 68';
 /** localStorage key for the post-send cooldown. */
 const LAST_SENT_KEY = 'contact:lastSentAt';
 
@@ -190,7 +193,7 @@ const Contact: React.FC = () => {
         | { ok?: boolean; error?: string; field?: FieldName; message?: string }
         | null;
 
-      const remaining = Math.max(0, SWOOSH_MIN_MS - (Date.now() - started));
+      const remaining = Math.max(0, SWOOSH_MS - (Date.now() - started));
       await new Promise((resolve) => setTimeout(resolve, remaining));
       setSwooshing(false);
 
@@ -250,7 +253,20 @@ const Contact: React.FC = () => {
       {swooshing && (
         <div className="flash-swoosh" aria-hidden="true">
           <div className="flash-swoosh-glow" />
-          <div className="flash-swoosh-streak" />
+          <svg className="flash-swoosh-bolt" viewBox="0 0 1000 120">
+            <defs>
+              {/* Transparent at both ends, so the bolt tapers off instead of stopping dead. */}
+              <linearGradient id="submit-bolt" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0">
+                <stop offset="0" stopColor="var(--accent)" stopOpacity="0" />
+                <stop offset="0.25" stopColor="var(--accent)" />
+                <stop offset="0.55" stopColor="#FFF3C4" />
+                <stop offset="0.8" stopColor="var(--accent)" />
+                <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path className="flash-swoosh-halo" d={BOLT_PATH} pathLength={1} />
+            <path d={BOLT_PATH} pathLength={1} />
+          </svg>
         </div>
       )}
 
@@ -363,47 +379,44 @@ const Contact: React.FC = () => {
       </div>
 
       {modalOpen && (
-        <>
-          <div className="electric-flash" aria-hidden="true" />
-          <div className="modal-backdrop" onMouseDown={closeModal}>
-            <div
-              ref={dialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="contact-dialog-title"
-              tabIndex={-1}
-              onMouseDown={(event) => event.stopPropagation()}
-              className={`modal ${status === 'success' ? 'modal--success' : 'modal--error'}`}
-            >
-              <div className="modal-speedlines" aria-hidden="true" />
-              <button type="button" onClick={closeModal} aria-label="Close dialog" className="modal-close">
-                <X size={16} aria-hidden="true" />
-              </button>
-              <div className="modal-lightning" aria-hidden="true">
-                <Zap size={44} />
-              </div>
-              <p className="modal-eyebrow">{status === 'success' ? 'Signal locked' : 'Signal lost'}</p>
-              <h3 id="contact-dialog-title" className="modal-title">
-                {status === 'success' ? 'Request received!' : FAILURE_COPY[failure].title}
-              </h3>
-              <p className="modal-text">
-                {status === 'success'
-                  ? "Guneet will reply soon. Expect a response within a couple of days."
-                  : FAILURE_COPY[failure].text}
-              </p>
-              <div className="modal-actions">
-                {status === 'error' && failure !== 'duplicate' && failure !== 'rate_limited' && (
-                  <button type="button" onClick={retry} className="btn-primary">
-                    <Send size={15} /> Try again
-                  </button>
-                )}
-                <button type="button" onClick={closeModal} className={status === 'success' ? 'btn-primary' : 'btn-secondary'}>
-                  {status === 'success' ? 'Done' : 'Close'}
+        <div className="modal-backdrop" onMouseDown={closeModal}>
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="contact-dialog-title"
+            tabIndex={-1}
+            onMouseDown={(event) => event.stopPropagation()}
+            className={`modal ${status === 'success' ? 'modal--success' : 'modal--error'}`}
+          >
+            <div className="modal-speedlines" aria-hidden="true" />
+            <button type="button" onClick={closeModal} aria-label="Close dialog" className="modal-close">
+              <X size={16} aria-hidden="true" />
+            </button>
+            <div className="modal-lightning" aria-hidden="true">
+              <Zap size={44} />
+            </div>
+            <p className="modal-eyebrow">{status === 'success' ? 'Signal locked' : 'Signal lost'}</p>
+            <h3 id="contact-dialog-title" className="modal-title">
+              {status === 'success' ? 'Request received!' : FAILURE_COPY[failure].title}
+            </h3>
+            <p className="modal-text">
+              {status === 'success'
+                ? "Guneet will reply soon. Expect a response within a couple of days."
+                : FAILURE_COPY[failure].text}
+            </p>
+            <div className="modal-actions">
+              {status === 'error' && failure !== 'duplicate' && failure !== 'rate_limited' && (
+                <button type="button" onClick={retry} className="btn-primary">
+                  <Send size={15} /> Try again
                 </button>
-              </div>
+              )}
+              <button type="button" onClick={closeModal} className={status === 'success' ? 'btn-primary' : 'btn-secondary'}>
+                {status === 'success' ? 'Done' : 'Close'}
+              </button>
             </div>
           </div>
-        </>
+        </div>
       )}
 
     </section>
